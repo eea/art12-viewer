@@ -1,5 +1,8 @@
+import logging
 import subprocess
-import urllib
+import time
+
+import requests
 
 from flask import Blueprint, abort
 from flask import render_template, request, current_app as app, url_for
@@ -34,6 +37,8 @@ from art12.queries import (
     CONS_MEASURES_Q,
 )
 from art12.utils import slugify
+
+logger = logging.getLogger(__name__)
 
 factsheet_manager = AppGroup("factsheet")
 factsheet = Blueprint("factsheet", __name__)
@@ -295,12 +300,35 @@ def get_factsheet_url(subject, dataset):
     pdf_file_name = BirdFactsheet.get_pdf_file_name(subject)
 
     pdf_url = f"{app.config['PDF_URL_PREFIX']}/{pdf_file_name}.pdf"
+    return pdf_url if pdf_exists(pdf_url) else None
+
+
+# url -> (checked_at, exists). Per process; avoids re-checking (and waiting on
+# an unresponsive PDF server) on every summary page view.
+_pdf_exists_cache = {}
+
+
+def pdf_exists(pdf_url):
+    cache_seconds = app.config.get("PDF_URL_CACHE_SECONDS", 600)
+    cached = _pdf_exists_cache.get(pdf_url)
+    if cached and time.monotonic() - cached[0] < cache_seconds:
+        return cached[1]
+
+    timeout = app.config.get("PDF_URL_TIMEOUT", 5)
     try:
-        code = urllib.request.urlopen(pdf_url).getcode()
-        if code == 200:
-            return pdf_url
-    except:
-        return None
+        # HEAD: only check the file exists, don't download the PDF
+        response = requests.head(pdf_url, timeout=timeout, allow_redirects=True)
+        if response.status_code == 405:  # server doesn't allow HEAD
+            response = requests.get(pdf_url, timeout=timeout, stream=True)
+            response.close()
+        exists = response.status_code == 200
+    except (requests.RequestException, ValueError):
+        # unreachable/timeout/invalid URL (e.g. PDF_URL_PREFIX not set)
+        logger.warning("Factsheet PDF check failed for %s", pdf_url, exc_info=True)
+        exists = False
+
+    _pdf_exists_cache[pdf_url] = (time.monotonic(), exists)
+    return exists
 
 
 @factsheet_manager.command

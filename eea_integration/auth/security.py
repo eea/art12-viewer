@@ -49,6 +49,20 @@ def verify(password, user):
     return pwd_context.verify(password, user.password)
 
 
+def verify_and_update(password, user):
+    """Check the password; returns (valid, new_hash).
+
+    new_hash is set when the stored hash uses a deprecated scheme
+    (ldap_salted_sha1) and should be replaced with an argon2 one.
+    """
+    pwd_context = flask.current_app.extensions["security"].pwd_context
+    try:
+        return pwd_context.verify_and_update(password, user.password)
+    except ValueError:
+        # Unknown/corrupt hash in the database: treat as a failed login
+        return False, None
+
+
 # override encrypt_password with our simplified version
 flask_security.registerable.encrypt_password = encrypt_password
 flask_security.utils.encrypt_password = encrypt_password

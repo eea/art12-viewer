@@ -45,7 +45,7 @@ def test_admin_creates_local(app, plone_auth, client, outbox, ldap_user_info):
     assert foo_user.confirmed_at is not None
     assert foo_user.active
     assert not foo_user.is_ldap
-    assert foo_user.password.startswith("{SSHA}")
+    assert foo_user.password.startswith("$argon2")
 
     assert len(outbox) == 1
     message = outbox.pop()

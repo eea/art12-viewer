@@ -45,6 +45,10 @@ def get_ldap_connection():
         app.config["EEA_LDAP_PORT"],
     )
     conn = ldap.initialize(ldap_url)
+    # Without timeouts a login hangs for minutes when LDAP is unreachable
+    timeout = app.config.get("EEA_LDAP_TIMEOUT", 10)
+    conn.set_option(ldap.OPT_NETWORK_TIMEOUT, timeout)
+    conn.set_option(ldap.OPT_TIMEOUT, timeout)
     return conn
 
 
@@ -510,7 +514,8 @@ class RegisteredUser(Base, UserMixin):
         secondary=roles_users,
         backref=db.backref("users", lazy="dynamic"),
     )
-    password = db.Column(String(60))
+    # argon2 hashes are ~100 chars; NULL for EIONET (LDAP) users
+    password = db.Column(String(255))
     fs_uniquifier = db.Column(String(64), nullable=False)
 
     def has_role(self, role):

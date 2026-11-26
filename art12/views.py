@@ -1,5 +1,6 @@
 import json
 import ldap
+import logging
 import uuid
 
 from datetime import datetime
@@ -14,8 +15,7 @@ from sqlalchemy.sql.expression import bindparam
 from eea_integration.auth.security import (
     current_user,
     login_manager,
-    verify,
-    encrypt_password,
+    verify_and_update,
 )
 from eea_integration.auth.providers import _get_initial_ldap_data
 from eea_integration.auth.common import set_user_active
@@ -33,6 +33,8 @@ from art12.forms import (
 )
 from art12.mixins import SpeciesMixin
 from art12.models import Dataset, LuDataBird, LuRestrictedDataBird, RegisteredUser, db
+
+logger = logging.getLogger(__name__)
 
 
 class Homepage(TemplateView):
@@ -309,8 +311,15 @@ def load_user(id=None):
 def try_local_login(username, password):
     user = RegisteredUser.query.filter_by(id=username).first()
     # EIONET accounts must authenticate against LDAP, never the local hash
-    if not user or user.is_ldap or not user.password or not verify(password, user):
+    if not user or user.is_ldap or not user.password:
         return False
+    valid, new_hash = verify_and_update(password, user)
+    if not valid:
+        return False
+    if new_hash:
+        # Silently move the user from ldap_salted_sha1 to argon2
+        user.password = new_hash
+        db.session.commit()
     login_user(user)
     g.user = user
     return True
@@ -344,18 +353,29 @@ class LoginView(TemplateView):
             if not try_local_login(username, password):
                 flash("Invalid username or password. Please try again.", "danger")
                 return render_template("login.html", form=form)
+        except ldap.LDAPError:
+            # LDAP down/timing out: local accounts can still log in
+            logger.exception("LDAP error during login of %r", username)
+            if not try_local_login(username, password):
+                flash(
+                    "The Eionet login service is temporarily unavailable. "
+                    "Please try again later.",
+                    "danger",
+                )
+                return render_template("login.html", form=form)
 
         user = RegisteredUser.query.filter_by(id=username).first()
 
         if not user:
-            initial_data = _get_initial_ldap_data(username)
+            initial_data = _get_initial_ldap_data(username) or {}
             user = RegisteredUser(
                 id=username,
-                name=initial_data["name"],
-                email=initial_data["email"],
-                institution=initial_data["institution"],
-                qualification=initial_data["qualification"],
-                password=encrypt_password(password),
+                name=initial_data.get("name"),
+                email=initial_data.get("email"),
+                institution=initial_data.get("institution"),
+                qualification=initial_data.get("qualification"),
+                # EIONET users authenticate via LDAP; no local password copy
+                password=None,
                 is_ldap=True,
                 fs_uniquifier=uuid.uuid4().hex,
                 confirmed_at=datetime.utcnow(),

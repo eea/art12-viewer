@@ -39,6 +39,14 @@ AUTH_LOG_FILE = getenv("AUTH_LOG_FILE", default="/var/local/art12/logs/flask-aut
 EEA_LDAP_PROTOCOL = getenv("EEA_LDAP_PROTOCOL", default="")
 EEA_LDAP_SERVER = getenv("EEA_LDAP_SERVER", default="")
 EEA_LDAP_PORT = getenv("EEA_LDAP_PORT", default="")
+# Seconds to wait for the LDAP server before giving up on a login attempt
+EEA_LDAP_TIMEOUT = getenv("EEA_LDAP_TIMEOUT", type=int, default=10)
+
+# Max login attempts per client IP, e.g. "10 per minute;50 per hour"
+LOGIN_RATE_LIMIT = getenv("LOGIN_RATE_LIMIT", default="10 per minute;50 per hour")
+# Number of reverse proxies in front of the app that set X-Forwarded-For
+# (e.g. 1 for the Rancher ingress). 0 = trust no proxy headers.
+PROXY_FIX_X_FOR = getenv("PROXY_FIX_X_FOR", type=int, default=0)
 
 SECURITY_POST_REGISTER_VIEW = getenv(
     "SECURITY_POST_REGISTER_VIEW", default="/article12/"
@@ -49,6 +57,10 @@ SENTRY_DSN = getenv("SENTRY_DSN", default="")
 # Destination for PDF reports in the Factsheet module
 PDF_DESTINATION = getenv("PDF_DESTINATION", default="factsheet")
 PDF_URL_PREFIX = getenv("PDF_URL_PREFIX", default="")
+# Seconds to wait for the factsheet PDF server before showing no PDF link
+PDF_URL_TIMEOUT = getenv("PDF_URL_TIMEOUT", type=int, default=5)
+# How long a "PDF exists / missing" result is reused before re-checking
+PDF_URL_CACHE_SECONDS = getenv("PDF_URL_CACHE_SECONDS", type=int, default=600)
 LOCAL_PDF_URL_PREFIX = getenv(
     "LOCAL_PDF_URL_PREFIX", default="http://localhost:5000/article12"
 )

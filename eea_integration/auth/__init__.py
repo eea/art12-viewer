@@ -24,7 +24,9 @@ class Auth(object):
             {
                 "SECURITY_CONFIRMABLE": True,
                 "SECURITY_POST_CONFIRM_VIEW": self.homepage,
-                "SECURITY_PASSWORD_HASH": "ldap_salted_sha1",
+                # New hashes use argon2; old ldap_salted_sha1 hashes are still
+                # accepted and upgraded on the user's next local login.
+                "SECURITY_PASSWORD_HASH": "argon2",
                 "SECURITY_SEND_PASSWORD_CHANGE_EMAIL": False,
                 "SECURITY_EMAIL_SUBJECT_REGISTER": (
                     "Please confirm your email address for "
@@ -46,8 +48,11 @@ class Auth(object):
                 ),
                 "SECURITY_FORGOT_PASSWORD_TEMPLATE": "auth/forgot_password.html",
                 "SECURITY_RESET_PASSWORD_TEMPLATE": "auth/reset_password.html",
-                "SECURITY_PASSWORD_SCHEMES": ["ldap_salted_sha1"],
-                "SECURITY_PASSWORD_SINGLE_HASH": ["ldap_salted_sha1"],
+                "SECURITY_PASSWORD_SCHEMES": ["argon2", "ldap_salted_sha1"],
+                "SECURITY_DEPRECATED_PASSWORD_SCHEMES": ["ldap_salted_sha1"],
+                # No HMAC pre-hash: hashes must not depend on a
+                # SECURITY_PASSWORD_SALT secret (none is configured).
+                "SECURITY_PASSWORD_SINGLE_HASH": ["argon2", "ldap_salted_sha1"],
             }
         )
         Security.init_app(self.security_ext, app)

@@ -1,8 +1,10 @@
 alembic==1.20.1
+argon2-cffi==25.1.0
 cssmin==0.2.0
 https://eggrepo.eea.europa.eu/d/eea.usersdb/f/eea.usersdb-2.6.zip
 Flask-Admin==2.2.1
 Flask-Assets==2.1.0
+Flask-Limiter==4.1.1
 Flask-Login==0.6.3
 Flask-Mail==0.10.0
 Flask-Migrate==4.1.0

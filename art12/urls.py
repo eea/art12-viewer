@@ -13,6 +13,7 @@ from art12.views import (
 )
 from art12.factsheet import factsheet
 from art12.factsheet import BirdFactsheet, FactsheetHeader, FactsheetFooter
+from art12.limiter import limiter, login_rate_limit
 
 views = Blueprint("views", __name__)
 
@@ -32,7 +33,12 @@ views.add_url_rule(
 views.add_url_rule("/progress", view_func=Progress.as_view("progress"))
 views.add_url_rule("/report", view_func=Reports.as_view("report"))
 views.add_url_rule("/eu_map", view_func=EuMap.as_view("eu_map"))
-views.add_url_rule("/login", view_func=LoginView.as_view("login"))
+views.add_url_rule(
+    "/login",
+    view_func=limiter.limit(login_rate_limit, methods=["POST"])(
+        LoginView.as_view("login")
+    ),
+)
 views.add_url_rule("/logout", view_func=LogoutView.as_view("logout"))
 
 factsheet.add_url_rule("/factsheet/", view_func=BirdFactsheet.as_view("factsheet"))
