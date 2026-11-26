@@ -1,6 +1,22 @@
 Changelog
 =========
 
+2.9.0 (2026-11-26)
+------------------
+* Hash local passwords with argon2; existing passwords keep working and are
+  upgraded automatically at the user's next login
+* Stop storing a local copy of EIONET users' passwords and remove the
+  existing ones (migration 0027, also widens the password column)
+* Limit login attempts per IP (``LOGIN_RATE_LIMIT``, default
+  ``10 per minute;50 per hour``); new ``PROXY_FIX_X_FOR`` setting to use the
+  real client IP behind the ingress
+* Add a timeout to LDAP logins (``EEA_LDAP_TIMEOUT``, default 10s); local
+  accounts can still log in when LDAP is down
+* Fix the species summary page hanging when the factsheet PDF server does
+  not respond (``PDF_URL_TIMEOUT``, default 5s; results cached for
+  ``PDF_URL_CACHE_SECONDS``, default 600)
+  [dianaboiangiu]
+
 2.8.1 (2026-11-16)
 ------------------
 * Fix build
