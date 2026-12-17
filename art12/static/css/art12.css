@@ -107,17 +107,13 @@ body #workarea {
   text-align: center;
 }
 
-.first-subcolumn {
-    /*font-weight: 600;*/
-}
-
 th.gray-cell {
     color: #666 !important;
 }
 
 .bold-font {
   font-weight: 700;
-  font-family: 'Roboto';
+  font-family: 'Roboto', sans-serif;
 }
 .italic_row td {
     font-style: italic;

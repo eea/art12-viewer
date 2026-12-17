@@ -52,6 +52,26 @@ def set_correct_values_for_integer_fields(data, field):
     return data
 
 
+FIELD_CLEANERS = {
+    Boolean: set_correct_values_for_boolean_fields,
+    Float: set_correct_values_for_float_fields,
+    Numeric: set_correct_values_for_float_fields,
+    Integer: set_correct_values_for_integer_fields,
+    BigInteger: set_correct_values_for_integer_fields,
+    SmallInteger: set_correct_values_for_integer_fields,
+}
+
+
+def clear_nan(data, field):
+    """NaN (an empty cell in the spreadsheet): None for numbers"""
+    try:
+        if math.isnan(data[field]):
+            data[field] = None if isinstance(data[field], (float, int)) else ""
+    except TypeError:
+        # not a number: kept as it is
+        pass
+
+
 def clean_data(model, data):
     # Get the SQLAlchemy field type for each field in the model
     def get_field_type(model, field):
@@ -61,23 +81,10 @@ def clean_data(model, data):
         return None
 
     for field in data:
-        field_type = get_field_type(model, field)
-        if field_type == Boolean:
-            set_correct_values_for_boolean_fields(data, field)
-        elif field_type == Float or field_type == Numeric:
-            set_correct_values_for_float_fields(data, field)
-        elif field_type in [Integer, BigInteger, SmallInteger]:
-            set_correct_values_for_integer_fields(data, field)
-        try:
-
-            if math.isnan(data[field]):
-                if isinstance(data[field], (float, int)):
-                    data[field] = None
-                else:
-                    data[field] = ""
-        except TypeError:
-            # not a number: kept as it is
-            pass
+        cleaner = FIELD_CLEANERS.get(get_field_type(model, field))
+        if cleaner:
+            cleaner(data, field)
+        clear_nan(data, field)
 
 
 @import_new_data_v2.command("run")

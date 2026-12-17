@@ -23,6 +23,10 @@ from .common import (
     admin_perm,
 )
 
+MESSAGE_TEMPLATE = "message.html"
+USERS_VIEW = ".users"
+CREATE_LDAP_VIEW = ".admin_create_ldap"
+
 
 @auth.app_context_processor
 def inject_variables():
@@ -43,7 +47,7 @@ def register_local():
 
     if form.validate_on_submit():
         register_user(**form.to_dict(only_user=True))
-        return flask.render_template("message.html", message="")
+        return flask.render_template(MESSAGE_TEMPLATE, message="")
 
     return flask.render_template(
         "auth/register_local.html",
@@ -70,7 +74,7 @@ def admin_create_local():
         datastore.commit()
         send_welcome_email(user, plaintext_password)
         flask.flash("User %s created successfully." % kwargs["id"], "success")
-        return flask.redirect(flask.url_for(".users"))
+        return flask.redirect(flask.url_for(USERS_VIEW))
 
     return flask.render_template(
         "auth/register_local.html",
@@ -88,14 +92,14 @@ def register_ldap():
     if not user_credentials.get("is_ldap_user"):
         if user_id:
             message = "You are already logged in."
-            return flask.render_template("message.html", message=message)
+            return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
         else:
             message = (
                 'First log into your EIONET account by clicking "login" '
                 "at the top of the page."
             )
-            return flask.render_template("message.html", message=message)
+            return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
     if user_id and flask.g.identity.id:
         return flask.render_template(
@@ -154,12 +158,12 @@ def admin_create_ldap():
         )
     if auth.models.db.session.get(auth.models.RegisteredUser, user_id) is not None:
         flask.flash('User "%s" already registered.' % user_id, "error")
-        return flask.redirect(flask.url_for(".admin_create_ldap"))
+        return flask.redirect(flask.url_for(CREATE_LDAP_VIEW))
 
     initial_data = _get_initial_ldap_data(user_id)
     if initial_data is None:
         flask.flash('User "%s" not found in Eionet.' % user_id, "error")
-        return flask.redirect(flask.url_for(".admin_create_ldap"))
+        return flask.redirect(flask.url_for(CREATE_LDAP_VIEW))
 
     if "_fields_from_ldap" in flask.request.form:
         form = EeaLDAPRegisterForm(ImmutableMultiDict(initial_data))
@@ -181,14 +185,14 @@ def admin_create_ldap():
                 "User %s created successfully." % kwargs["id"],
                 "success",
             )
-            return flask.redirect(flask.url_for(".users"))
+            return flask.redirect(flask.url_for(USERS_VIEW))
 
     return flask.render_template(
         "auth/register_ldap.html",
         **{
             "user_id": user_id,
             "register_user_form": form,
-            "form_action": flask.url_for(".admin_create_ldap", user_id=user_id),
+            "form_action": flask.url_for(CREATE_LDAP_VIEW, user_id=user_id),
         },
     )
 
@@ -203,7 +207,7 @@ def change_password():
     HOMEPAGE_VIEW_NAME = auth.HOMEPAGE
     if current_user.is_anonymous:
         message = "You must log in before changing your password."
-        return flask.render_template("message.html", message=message)
+        return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
     if current_user.is_ldap:
         EEA_PASSWORD_RESET = current_app.config["EEA_PASSWORD_RESET"]
@@ -213,7 +217,7 @@ def change_password():
             + EEA_PASSWORD_RESET
             + ")."
         )
-        return flask.render_template("message.html", message=message)
+        return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
     form = ChangePasswordForm()
 
@@ -240,20 +244,7 @@ def users():
     user_query = auth.models.RegisteredUser.query.order_by(
         auth.models.RegisteredUser.id
     )
-    # dataset = auth.models.Dataset.query.order_by(
-    #     auth.models.Dataset.id.desc()
-    # ).first()
-    # countries = (
-    #     auth.models.DicCountryCode.query
-    #     .with_entities(
-    #         auth.models.DicCountryCode.codeEU,
-    #         auth.models.DicCountryCode.name
-    #     )
-    #     .filter(auth.models.DicCountryCode.dataset_id == dataset.id)
-    #     .distinct()
-    #     .order_by(auth.models.DicCountryCode.name)
-    #     .all()
-    # )
+    # no country list in art12
     countries = []
     return flask.render_template(
         "auth/users.html",
@@ -263,6 +254,28 @@ def users():
             "countries": dict(countries),
         },
     )
+
+
+def update_roles(user, old_roles, new_roles):
+    datastore = flask.current_app.extensions["security"].datastore
+    for role in new_roles:
+        datastore.add_role_to_user(user, role)
+    for role in old_roles:
+        if role not in new_roles:
+            datastore.remove_role_from_user(user, role)
+    datastore.commit()
+
+
+def save_user(user, user_form, old_roles):
+    """The admin's changes: status, roles, details; the user is told about
+    the new roles when the admin asked for it."""
+    set_user_active(user, user_form.active.data)
+    new_roles = flask.request.form.getlist("roles")
+    update_roles(user, old_roles, new_roles)
+    user_form.populate_obj(user)
+    auth.models.db.session.commit()
+    if flask.request.form.get("notify_user", type=bool):
+        send_role_change_notification(user, new_roles)
 
 
 @auth.route("/auth/users/<user_id>", methods=["GET", "POST"])
@@ -278,43 +291,19 @@ def admin_user(user_id):
         .all()
     )
 
-    if flask.request.method == "POST":
-        if flask.request.form.get("btn") == "delete":
-            user = auth.models.RegisteredUser.query.get(user_id)
-            auth.models.db.session.delete(user)
-            auth.models.db.session.commit()
-            flask.flash("User %s has successfully been deleted" % user_id, "success")
-            return flask.redirect(flask.url_for(".users"))
-        else:
-            user_form = EeaAdminEditUserForm(flask.request.form, obj=user)
-            if user_form.validate():
-                # manage status
-                set_user_active(user, user_form.active.data)
-
-                # manage roles
-                datastore = flask.current_app.extensions["security"].datastore
-                new_roles = flask.request.form.getlist("roles")
-                expandable_roles = filter(
-                    lambda k: k not in new_roles, current_user_roles
-                )
-                for role in new_roles:
-                    datastore.add_role_to_user(user, role)
-                for role in expandable_roles:
-                    datastore.remove_role_from_user(user, role)
-                datastore.commit()
-
-                # manage user info
-                user_form.populate_obj(user)
-                auth.models.db.session.commit()
-
-                # manage role notifications
-                if flask.request.form.get("notify_user", type=bool):
-                    send_role_change_notification(user, new_roles)
-
-                flask.flash("User information updated for %s" % user_id, "success")
-                return flask.redirect(flask.url_for(".users"))
-    else:
+    if flask.request.method != "POST":
         user_form = EeaAdminEditUserForm(obj=user)
+    elif flask.request.form.get("btn") == "delete":
+        auth.models.db.session.delete(user)
+        auth.models.db.session.commit()
+        flask.flash("User %s has successfully been deleted" % user_id, "success")
+        return flask.redirect(flask.url_for(USERS_VIEW))
+    else:
+        user_form = EeaAdminEditUserForm(flask.request.form, obj=user)
+        if user_form.validate():
+            save_user(user, user_form, current_user_roles)
+            flask.flash("User information updated for %s" % user_id, "success")
+            return flask.redirect(flask.url_for(USERS_VIEW))
 
     return flask.render_template(
         "auth/admin_user.html",
@@ -337,7 +326,7 @@ def admin_user_reset_password(user_id):
             "The password can be changed only from the EIONET website "
             "(https://www.eionet.europa.eu/password-reset)."
         )
-        return flask.render_template("message.html", message=message)
+        return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
     form = ResetPasswordForm()
 

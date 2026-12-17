@@ -36,21 +36,21 @@
     <table class="complex_datatable">
       <thead>
         <tr>
-          <th rowspan="2">Breeding population size</th>
-          <th colspan="2">Breeding population trend</th>
-          <th rowspan="2">Range area</th>
-          <th colspan="2">Breeding range trend</th>
-          <th rowspan="2">Winter population size</th>
-          <th colspan="2">Winter population trend</th>
-          <th rowspan="2">Population status</th>
+          <th scope="col" rowspan="2">Breeding population size</th>
+          <th scope="col" colspan="2">Breeding population trend</th>
+          <th scope="col" rowspan="2">Range area</th>
+          <th scope="col" colspan="2">Breeding range trend</th>
+          <th scope="col" rowspan="2">Winter population size</th>
+          <th scope="col" colspan="2">Winter population trend</th>
+          <th scope="col" rowspan="2">Population status</th>
         </tr>
         <tr>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
         </tr>
       </thead>
       <tbody>
@@ -107,21 +107,21 @@
     <table class="complex_datatable">
       <thead>
         <tr>
-          <th rowspan="2">Breeding population size</th>
-          <th colspan="2">Breeding population trend</th>
-          <th rowspan="2">Range area</th>
-          <th colspan="2">Breeding range trend</th>
-          <th rowspan="2">Winter population size</th>
-          <th colspan="2">Winter population trend</th>
-          <th rowspan="2">Population status</th>
+          <th scope="col" rowspan="2">Breeding population size</th>
+          <th scope="col" colspan="2">Breeding population trend</th>
+          <th scope="col" rowspan="2">Range area</th>
+          <th scope="col" colspan="2">Breeding range trend</th>
+          <th scope="col" rowspan="2">Winter population size</th>
+          <th scope="col" colspan="2">Winter population trend</th>
+          <th scope="col" rowspan="2">Population status</th>
         </tr>
         <tr>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
         </tr>
       </thead>
       <tbody>
@@ -152,7 +152,7 @@
 
   {% set distribution_map = get_map_url(code=obj.code, suffix='distribution') %}
   {% if distribution_map %}
-    <img src="{{ distribution_map }}">
+    <img src="{{ distribution_map }}" alt="Distribution map">
     <div class="page-breaker"></div>
   {% else %}
     <p class="warning">Distribution map not available.</p>
@@ -166,22 +166,22 @@
     <table class="complex_datatable">
       <thead>
         <tr>
-          <th rowspan="2">MS/Ter.</th>
-          <th rowspan="2">% in EU27</th>
-          <th rowspan="2">Breeding population size</th>
-          <th colspan="2">Breeding population trend</th>
-          <th rowspan="2">Range area</th>
-          <th colspan="2">Breeding range trend</th>
-          <th rowspan="2">Winter population size</th>
-          <th colspan="2">Winter population trend</th>
+          <th scope="col" rowspan="2">MS/Ter.</th>
+          <th scope="col" rowspan="2">% in EU27</th>
+          <th scope="col" rowspan="2">Breeding population size</th>
+          <th scope="col" colspan="2">Breeding population trend</th>
+          <th scope="col" rowspan="2">Range area</th>
+          <th scope="col" colspan="2">Breeding range trend</th>
+          <th scope="col" rowspan="2">Winter population size</th>
+          <th scope="col" colspan="2">Winter population trend</th>
         </tr>
         <tr>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
-          <th>Short term</th>
-          <th>Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
+          <th scope="col">Short term</th>
+          <th scope="col">Long term</th>
         </tr>
       </thead>
       <tbody>
@@ -212,7 +212,7 @@
 
     {% set breeding_map = get_map_url(code=obj.code, suffix='breeding') %}
     {% if breeding_map %}
-      <img src="{{ breeding_map }}">
+      <img src="{{ breeding_map }}" alt="Breeding population trend map">
       <div class="page-breaker"></div>
     {% else %}
       <p class="warning">Short-term breeding population trend was not reported
@@ -223,7 +223,7 @@
 
     {% set winter_map = get_map_url(code=obj.code, suffix='winter') %}
     {% if winter_map %}
-      <img src="{{ winter_map }}">
+      <img src="{{ winter_map }}" alt="Winter population trend map">
       <div class="page-breaker"></div>
     {% else %}
       <p class="warning">Short-term winter population trend was not reported
@@ -261,9 +261,9 @@
       <table class='table-simple'>
         <thead>
           <tr>
-            <th>Code</th>
-            <th style="width: 100%; text-align: left">Activity</th>
-            <th>Frequency</th>
+            <th scope="col">Code</th>
+            <th scope="col" style="width: 100%; text-align: left">Activity</th>
+            <th scope="col">Frequency</th>
           </tr>
         </thead>
         <tbody>
@@ -300,10 +300,10 @@
       <table class='table-simple'>
         <thead>
           <tr>
-            <th>MS/territory</th>
-            <th>season</th>
-            <th>SPA trigger</th>
-            <th>% coverage</th>
+            <th scope="col">MS/territory</th>
+            <th scope="col">season</th>
+            <th scope="col">SPA trigger</th>
+            <th scope="col">% coverage</th>
           </tr>
         </thead>
         <tbody>
@@ -348,9 +348,9 @@
       <table class='table-simple'>
         <thead>
           <tr>
-            <th>Code</th>
-            <th style="width: 100%; text-align: left">Measure</th>
-            <th>Frequency</th>
+            <th scope="col">Code</th>
+            <th scope="col" style="width: 100%; text-align: left">Measure</th>
+            <th scope="col">Frequency</th>
           </tr>
         </thead>
         <tbody>

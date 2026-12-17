@@ -22,7 +22,7 @@ generate_wiki_trail = AppGroup("generate_wiki_trail")
 def run(**kwargs):
     with open(kwargs["file"]) as file:
         data = [
-            {k: v for k, v in row.items()}
+            dict(row.items())
             for row in csv.DictReader(file, skipinitialspace=True)
         ]
         for data_object in data:

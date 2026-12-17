@@ -73,9 +73,9 @@ def int_zero(value):
 
 @factsheet.app_template_global("get_map_url")
 def get_map_url(code, suffix):
-    map = get_map_path(code=code, suffix=suffix)
-    if map:
-        return app.config["MAP_URL_PREFIX"] + url_for("static", filename=map)
+    map_path = get_map_path(code=code, suffix=suffix)
+    if map_path:
+        return app.config["MAP_URL_PREFIX"] + url_for("static", filename=map_path)
 
 
 def get_arg(kwargs, key, default=None):

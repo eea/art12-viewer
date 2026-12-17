@@ -13,11 +13,6 @@ from .auth import auth
 
 login_manager = LoginManager()
 
-# current_user = LocalProxy(lambda: flask.g.get('user') or AnonymousUser())
-# current_user = LocalProxy(
-#     lambda: AnonymousUser() if not hasattr(c_user, "id") else c_user
-# )
-
 
 class AnonymousUser(BaseAnonymousUser):
     id = None
@@ -27,7 +22,6 @@ current_user = LocalProxy(
     lambda: AnonymousUser() if not c_user.is_authenticated else c_user
 )
 
-# current_user = LocalProxy(lambda: _get_user())
 flask_security.core.current_user = current_user
 flask_security.core.AnonymousUser = AnonymousUser
 flask_security.forms.current_user = current_user
@@ -35,7 +29,6 @@ flask_security.decorators.current_user = current_user
 flask_security.views.current_user = current_user
 flask_security.views.logout_user = lambda: None
 flask_security.views.login_user = lambda new_user, authn_via: None
-flask_security.views.register = flask_security.views.register
 flask_security.core._get_login_manager = lambda app, anonymous_user: None
 
 
@@ -84,7 +77,7 @@ class UserDatastore(SQLAlchemyUserDatastore):
         return role
 
 
-def check_duplicate_with_ldap(form, field):
+def check_duplicate_with_ldap(_form, field):
     from .providers import get_ldap_user_info
 
     user = get_ldap_user_info(field.data)
@@ -92,7 +85,7 @@ def check_duplicate_with_ldap(form, field):
         raise ValidationError("Username already exists in the EIONET database.")
 
 
-def check_duplicate_with_local_db(form, field):
+def check_duplicate_with_local_db(_form, field):
     user = auth.models.db.session.get(auth.models.RegisteredUser, field.data)
     if user is not None:
         raise ValidationError("Username already exists")
@@ -108,12 +101,9 @@ def custom_unique_user_email(form, field):
         raise ValidationError("%s is already associated with an account" % field.data)
 
 
-def no_ldap_user(form, field):
-    if form.user is not None:
-        if form.user.is_ldap:
-            raise ValidationError(
-                "Please use the password recovery " "system for Eionet accounts"
-            )
+def no_ldap_user(form, _field):
+    if form.user is not None and form.user.is_ldap:
+        raise ValidationError("Please use the password recovery system for Eionet accounts")
 
 
 def user_registered_sighandler(app, user, confirm_token):

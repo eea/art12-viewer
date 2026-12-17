@@ -72,6 +72,10 @@ def get_zero(value):
     return int(0 + value)
 
 
+def min_max(minimum, maximum):
+    return "(%s - %s)" % (str2num(minimum), str2num(maximum))
+
+
 def population_size_unit(season):
     min_size = get_zero(season["population_minimum_size"])
     max_size = get_zero(season["population_maximum_size"])
@@ -104,7 +108,7 @@ def population_trend(season):
         return trend
 
     if min_size or max_size:
-        trend_values = "(%s - %s)" % (str2num(min_size), str2num(max_size))
+        trend_values = min_max(min_size, max_size)
     else:
         trend_values = EMPTY
 
@@ -120,7 +124,7 @@ def population_trend_long(season):
         return trend
 
     if min_size or max_size:
-        trend_values = "(%s - %s)" % (str2num(min_size), str2num(max_size))
+        trend_values = min_max(min_size, max_size)
     else:
         trend_values = EMPTY
 
@@ -142,7 +146,7 @@ def range_trend(
         return trend
 
     if mag_min or mag_max:
-        magnitude_values = "(%s - %s)" % (str2num(mag_min), str2num(mag_max))
+        magnitude_values = min_max(mag_min, mag_max)
     else:
         magnitude_values = EMPTY
 
@@ -162,7 +166,7 @@ def range_trend_long(
         return trend_long
 
     if mag_min or mag_max:
-        magnitude_values = "(%s - %s)" % (str2num(mag_min), str2num(mag_max))
+        magnitude_values = min_max(mag_min, mag_max)
     else:
         magnitude_values = EMPTY
 
@@ -263,10 +267,6 @@ def get_title_for_species_country(row):
     if row.speciesname != row.assessment_speciesname:
         s_name = row.speciesname or row.assessment_speciesname or ""
         s_info = ""
-    if row.species_type_asses == 0:
-        # s_type = row.species_type_details.SpeciesType \
-        #     if row.species_type_details else row.species_type
-        pass
     if s_info:
         s_info = "Information provided in the field 2.8.2: " + s_info.replace(
             "\n", "<br/>"

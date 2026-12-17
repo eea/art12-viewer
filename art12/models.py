@@ -1,13 +1,9 @@
 # coding: utf-8
-import json
 import ldap
-import os
 import sqlalchemy
-import sys
 import uuid
 
 from datetime import datetime
-from sqlalchemy import inspect
 
 from flask_security import UserMixin, RoleMixin
 from flask_sqlalchemy import SQLAlchemy
@@ -49,6 +45,9 @@ def get_ldap_connection():
     conn.set_option(ldap.OPT_NETWORK_TIMEOUT, timeout)
     conn.set_option(ldap.OPT_TIMEOUT, timeout)
     return conn
+
+
+DATASET_ID_FK = "datasets.id"
 
 
 class Dataset(Base):
@@ -226,7 +225,7 @@ class EtcDataBird(Base):
     use_for_statistics = Column(Text)
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
         primary_key=True,
         nullable=False,
         server_default=text("'0'"),
@@ -332,7 +331,7 @@ class EtcBirdsEu(Base):
     additional_record = Column("addtionnal_record", Boolean)
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
         primary_key=True,
         nullable=False,
         server_default=text("'0'"),
@@ -366,7 +365,7 @@ class LuDataBird(Base):
     speciesname = Column(String(128))
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
         primary_key=True,
         nullable=False,
         server_default=text("'0'"),
@@ -374,7 +373,7 @@ class LuDataBird(Base):
     dataset = relationship(Dataset)
 
     def has_additional_record(self):
-        return any([obj.additional_record for obj in self.eu_objects])
+        return any(obj.additional_record for obj in self.eu_objects)
 
 
 class LuRestrictedDataBird(Base):
@@ -385,7 +384,7 @@ class LuRestrictedDataBird(Base):
     show_data = Column(SmallInteger(), nullable=False)
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
         primary_key=True,
         nullable=False,
         server_default=text("'0'"),
@@ -409,7 +408,7 @@ class Wiki(Base):
 
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
     )
     dataset = relationship(Dataset)
 
@@ -429,7 +428,7 @@ class WikiChange(Base):
     active = Column(Boolean, default=False)
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
     )
     dataset = relationship(Dataset)
     wiki = relationship(
@@ -451,7 +450,7 @@ class WikiTrail(Base):
     reported_name_code = Column(String(100))
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
     )
     dataset = relationship(Dataset)
 
@@ -471,7 +470,7 @@ class WikiTrailChange(Base):
     active = Column(Boolean, default=False)
     dataset_id = Column(
         "ext_dataset_id",
-        ForeignKey("datasets.id"),
+        ForeignKey(DATASET_ID_FK),
     )
     dataset = relationship(Dataset)
     wiki = relationship(
@@ -576,60 +575,3 @@ class Role(Base, RoleMixin):
     id = db.Column(BigInteger(), primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
     description = db.Column(db.String(255), nullable=False, unique=True)
-
-
-def dumpdata(model):
-    thismodule = sys.modules[__name__]
-    base_class = getattr(thismodule, model)
-
-    entries = base_class.query.all()
-    relationship_fields = [
-        rfield for rfield, _ in inspect(base_class).relationships.items()
-    ]
-    model_fields = [
-        field
-        for field in inspect(base_class).attrs.keys()
-        if field not in relationship_fields
-    ]
-
-    objects = []
-    primary_keys = []
-
-    for field in model_fields:
-        value = getattr(inspect(base_class).attrs, field)
-
-        if value.columns[0].primary_key:
-            primary_keys.append(field)
-
-    for entry in entries:
-        kwargs = {"model": model, "filter_fields": ",".join(primary_keys), "fields": {}}
-
-        for field in model_fields:
-            value = getattr(entry, field)
-
-            if isinstance(value, datetime):
-                value = value.isoformat()
-
-            kwargs["fields"][field] = value
-
-        for rfield in relationship_fields:
-            class_field = getattr(entry, rfield)
-
-            if isinstance(class_field, sqlalchemy.orm.collections.InstrumentedList):
-                kwargs["fields"][rfield] = []
-                for subfield in class_field:
-                    kwargs["fields"][rfield].append(subfield.id)
-            else:
-                try:
-                    kwargs["fields"][rfield] = class_field.id
-                except AttributeError:
-                    pass
-
-        app_json = json.dumps(kwargs)
-        objects.append(app_json)
-
-    json_dir = os.path.abspath(os.path.dirname("manage.py"))
-    json_name = model + ".json"
-
-    with open(os.path.join(json_dir, json_name), "w") as f:
-        f.write("[" + ",".join(objects) + "]")

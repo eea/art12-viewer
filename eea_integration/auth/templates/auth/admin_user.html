@@ -16,19 +16,16 @@
 
   <form class="box inline-block form" method="post">
     <div class="form-group">
-      <label>
-        {{ user_form.active }}
-        {{ user_form.active.label.text }}
-      </label>
+      {{ user_form.active }}
+      {{ user_form.active.label }}
       <p class="no-margins italic small">{{ user_form.active.description }}</p>
     </div>
     <hr>
     <div class="form-group">
         <label for="admin_user-roles">Assigned Roles</label>
         <select name="roles" multiple id="admin_user-roles">
-        {% for role, role_name in all_roles.items() %}
-          <option value="{{ role }}"
-              {%- if role in current_user_roles %}selected{% endif %}>
+        {% for role_key, role_name in all_roles.items() %}
+          <option value="{{ role_key }}"{% if role_key in current_user_roles %} selected{% endif %}>
               {{ role_name }}
           </option>
         {% endfor %}
@@ -85,6 +82,4 @@
 {% endblock content %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='js/auth_admin_register.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/delete_button.js') }}"></script>
 {% endblock %}

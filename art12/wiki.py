@@ -4,7 +4,6 @@ from flask import (
     render_template,
     request,
     url_for,
-    redirect,
     abort,
 )
 
@@ -77,7 +76,8 @@ class DataSheetSection(CommonSection):
 
 
 class WikiView(views.View):
-    methods = ["GET", "POST"]
+    # read-only (the texts are imported)
+    methods = ["GET"]
     template_name = "wiki/wiki.html"
 
     def __init__(self, section):
@@ -85,11 +85,6 @@ class WikiView(views.View):
 
     def dispatch_request(self):
         context = self.section.get_context()
-
-        if request.method == "POST":
-            if self.process_post_request():
-                return redirect(context["home_url"])
-
         return render_template(self.template_name, **context)
 
 

@@ -23,7 +23,7 @@ import_new_wiki_data = AppGroup("import_new_wiki_data")
 def run(**kwargs):
     with open(kwargs["file"]) as file:
         data = [
-            {k: v for k, v in row.items()}
+            dict(row.items())
             for row in csv.DictReader(file, skipinitialspace=True)
         ]
         if kwargs["model"] == "Wiki":

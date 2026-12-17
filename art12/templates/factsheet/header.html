@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
+    <title>Factsheet header</title>
     <style type="text/css">
       {{ inject_static_file('css/print-factsheet.css') }}
     </style>
@@ -50,7 +51,7 @@
     </div>
     <div class="header-first">
       <div class="logo">
-        <img src="{{ url_for('static', filename='img/eea-logo-print.jpg', _external=True) }}">
+        <img src="{{ url_for('static', filename='img/eea-logo-print.jpg', _external=True) }}" alt="European Environment Agency">
         <strong>European Environment Agency</strong><br>
         <i>European Topic Centre <br>on Biological Diversity</i>
       </div>

@@ -22,7 +22,7 @@
 
 
 {% block content %}
-  <div tabindex="1">
+  <div>
     <h1>Population status and trends at the EU and Member State levels</h1>
 
     <p>The Article 12 web tool provides an access to EU assessments and Member States’ data compiled
@@ -112,10 +112,10 @@
 
       <div style="overflow-x:auto;">
         <table class="complex_datatable">
-          {% if sensitive and map_available %}
-            <caption>Sensitive spatial information for this species is not shown in the map.</caption>
-          {% endif %}
           <caption>
+            {% if sensitive and map_available %}
+              Sensitive spatial information for this species is not shown in the map.<br>
+            {% endif %}
             <b>Current selection</b>:
             {{ current_selection|join(', ') }}.
             {% set show_all_url=url_for('views.progress') %}

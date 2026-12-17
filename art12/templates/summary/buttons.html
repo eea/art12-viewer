@@ -2,30 +2,30 @@
   {% set datasheet_url=url_for('wiki.datasheet', period=dataset.id, subject=subject, reported_name=reported_name) %}
   {% set audittrail_url=url_for('wiki.audittrail', period=dataset.id, subject=subject, reported_name=reported_name) %}
 
-  <button type="button" id="wikibutton" href="{{ datasheet_url }}" {% if dataset.id == 2 %}disabled{% endif %}>
+  <button type="button" class="js-wiki-popup" data-url="{{ datasheet_url }}" {% if dataset.id == 2 %}disabled{% endif %}>
     View data sheet info
   </button>
 
   {% if can_view_assessments(dataset) %}
-    <button type="button" id="wikibutton" href="{{ audittrail_url }}" {% if dataset.id == 2 %}disabled{% endif %}>
+    <button type="button" class="js-wiki-popup" data-url="{{ audittrail_url }}" {% if dataset.id == 2 %}disabled{% endif %}>
       Audit trail
     </button>
   {% endif %}
 
   {% if map_url and dataset.id != 2 and map_available %}
-    <button type="button" id="show-map" data-url="{{ map_url }}">Map</button>
+    <button type="button" class="js-show-map" data-url="{{ map_url }}">Map</button>
   {% else %}
     <button type="button" class="disabled">Map</button>
   {% endif %}
 
   {% if eu_map_breeding_url and dataset.id == 1 %}
-    <button type="button" id="show-eu-map" data-url="{{ eu_map_breeding_url }}">
+    <button type="button" class="js-show-eu-map" data-url="{{ eu_map_breeding_url }}">
       EU map of Breeding population trend
     </button>
   {% endif %}
 
   {% if eu_map_winter_url and dataset.id == 1 %}
-    <button type="button" id="show-eu-map" data-url="{{ eu_map_winter_url }}">
+    <button type="button" class="js-show-eu-map" data-url="{{ eu_map_winter_url }}">
       EU map of Winter population trend
     </button>
   {% endif %}
@@ -34,7 +34,7 @@
     {% if factsheet_url %}
       <a href="{{ factsheet_url }}" target="_blank" class="button">Download factsheet</a>
     {% else %}
-      <button type="button" id="download-factsheets" data-url="{{ factsheet_url }}" class="disabled">
+      <button type="button" class="disabled">
         Download factsheet
       </button>
     {% endif %}

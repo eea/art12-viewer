@@ -64,93 +64,85 @@ class Summary(SpeciesMixin, TemplateView):
             .speciescode
         )
 
-    def get_context_data(self, **kwargs):
-        map_url = ""
-        map_warning = ""
-        map_available = True
-        sensitive = False
-        eu_map_breeding_url, eu_map_winter_url = "", ""
-        factsheet_url = ""
-        filter_form = SummaryFilterForm(request.args)
-        filter_args = {}
-        subject = filter_form.subject.data
-        dataset = filter_form.dataset
-        speciescode = None
-        reported_name = filter_form.reported_name.data
-        if subject:
-            if dataset.id in [3, 4]:
-                speciescode = self.get_speciescode(dataset, subject)
-                filter_args["assessment_speciesname"] = subject
-                if reported_name:
-                    filter_args["speciescode"] = reported_name
-                else:
-                    if len(self.get_reported_name(dataset, subject)) > 1:
-                        map_available = False
-            else:
-                speciescode = subject
-                filter_args["speciescode"] = subject
-        if filter_args:
-            filter_args["dataset"] = dataset
-            qs = self.model_cls.query.filter_by(**filter_args)
-            if dataset.id == 4:
-                content_objects = qs.filter(
-                    self.model_cls.country != EU_COUNTRY
-                ).order_by(
-                    self.model_cls.use_for_statistics.desc(), self.model_cls.country
-                )
-            else:
-                content_objects = qs.filter(
-                    self.model_cls.country_isocode != EU_COUNTRY
-                )
-            eu_objects = self.model_eu_cls.query.filter_by(**filter_args).order_by(
-                self.model_eu_cls.additional_record.desc()
+    def get_filter(self, dataset, subject, reported_name):
+        """The species code, the filter of the assessments and whether the
+        map can be shown (not for several sub-specific units at once)."""
+        if not subject:
+            return None, {}, True
+        if dataset.id not in [3, 4]:
+            return subject, {"speciescode": subject}, True
+        speciescode = self.get_speciescode(dataset, subject)
+        filter_args = {"assessment_speciesname": subject}
+        if reported_name:
+            filter_args["speciescode"] = reported_name
+            return speciescode, filter_args, True
+        map_available = len(self.get_reported_name(dataset, subject)) <= 1
+        return speciescode, filter_args, map_available
+
+    def get_ms_objects(self, dataset, filter_args):
+        qs = self.model_cls.query.filter_by(**filter_args)
+        if dataset.id == 4:
+            return qs.filter(self.model_cls.country != EU_COUNTRY).order_by(
+                self.model_cls.use_for_statistics.desc(), self.model_cls.country
             )
+        return qs.filter(self.model_cls.country_isocode != EU_COUNTRY)
 
-            sensitive_records = LuRestrictedDataBird.query.filter_by(
-                speciescode=speciescode, dataset=dataset, show_data=0
-            ).all()
-            if sensitive_records:
-                map_warning = ", ".join([s.country for s in sensitive_records])
-                sensitive = True
-
-            map_url = get_map_url(
+    def get_maps(self, dataset, speciescode, reported_name):
+        sensitive_records = LuRestrictedDataBird.query.filter_by(
+            speciescode=speciescode, dataset=dataset, show_data=0
+        ).all()
+        sensitive = bool(sensitive_records)
+        return {
+            "sensitive": sensitive,
+            "map_warning": ", ".join([s.country for s in sensitive_records]),
+            "map_url": get_map_url(
                 subject=speciescode,
                 reported_name=reported_name,
                 dataset=dataset,
                 sensitive=sensitive,
-            )
-            eu_map_breeding_url = get_eu_map_breeding_url(
-                dataset=dataset,
-                subject=speciescode,
-                sensitive=sensitive,
-            )
-            eu_map_winter_url = get_eu_map_winter_url(
-                dataset=dataset,
-                subject=speciescode,
-                sensitive=sensitive,
-            )
-            factsheet_url = get_factsheet_url(subject=speciescode, dataset=dataset)
-        else:
-            filter_args["dataset"] = dataset
-            content_objects = []
-            eu_objects = []
-        return {
+            ),
+            "eu_map_breeding_url": get_eu_map_breeding_url(
+                dataset=dataset, subject=speciescode, sensitive=sensitive
+            ),
+            "eu_map_winter_url": get_eu_map_winter_url(
+                dataset=dataset, subject=speciescode, sensitive=sensitive
+            ),
+            "factsheet_url": get_factsheet_url(subject=speciescode, dataset=dataset),
+        }
+
+    def get_context_data(self, **kwargs):
+        filter_form = SummaryFilterForm(request.args)
+        subject = filter_form.subject.data
+        dataset = filter_form.dataset
+        reported_name = filter_form.reported_name.data
+        speciescode, filter_args, map_available = self.get_filter(
+            dataset, subject, reported_name
+        )
+        context = {
             "filter_form": filter_form,
-            "objects": content_objects,
-            "eu_objects": eu_objects,
+            "objects": [],
+            "eu_objects": [],
             "current_selection": filter_form.get_selection(),
             "dataset": dataset,
             "speciescode": speciescode,
             "subject": subject,
-            "sensitive": sensitive,
             "reported_name": reported_name,
-            "map_url": map_url,
-            "map_warning": map_warning,
             "map_available": map_available,
-            "eu_map_breeding_url": eu_map_breeding_url,
-            "eu_map_winter_url": eu_map_winter_url,
-            "factsheet_url": factsheet_url,
+            "sensitive": False,
+            "map_url": "",
+            "map_warning": "",
+            "eu_map_breeding_url": "",
+            "eu_map_winter_url": "",
+            "factsheet_url": "",
         }
+        if filter_args:
+            filter_args["dataset"] = dataset
+            context["objects"] = self.get_ms_objects(dataset, filter_args)
+            context["eu_objects"] = self.model_eu_cls.query.filter_by(
+                **filter_args
+            ).order_by(self.model_eu_cls.additional_record.desc())
+            context.update(self.get_maps(dataset, speciescode, reported_name))
+        return context
 
 
 class Progress(SpeciesMixin, TemplateView):
@@ -396,7 +388,7 @@ class LoginView(TemplateView):
         if current_user.is_authenticated:
             flash("You are already logged in.")
             return redirect(url_for(HOMEPAGE_VIEW_NAME))
-        return render_template("login.html", form=LoginForm())
+        return render_template(self.template_name, form=LoginForm())
 
     def post(self, *args, **kwargs):
         if current_user.is_authenticated:
@@ -405,14 +397,14 @@ class LoginView(TemplateView):
         form = LoginForm(request.form)
         if not form.validate():
             flash(INVALID_LOGIN, "danger")
-            return render_template("login.html", form=form)
+            return render_template(self.template_name, form=form)
         user, error = authenticate(form.username.data, form.password.data)
         if error is None and not user.is_active:
             # same message: does not tell which accounts exist
             error = INVALID_LOGIN
         if error:
             flash(error, "danger")
-            return render_template("login.html", form=form)
+            return render_template(self.template_name, form=form)
         login_user(user)
         g.user = user
         flash("You have successfully logged in.", "success")

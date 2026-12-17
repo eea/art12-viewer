@@ -31,16 +31,7 @@ table tr {
 /* Page */
 @page {
   size: A4 portrait;
-  /*margin: .8cm 1.8cm;*/
 }
-/*@page :left {
-  margin-right: 1.8cm;
-  margin-left: .8cm;
-}
-@page :right {
-  margin-left: 1.8cm;
-  margin-right: .8cm;
-}*/
 
 #page-header {
   display: block;
@@ -156,17 +147,12 @@ header .subtitle {
   line-height: 1;
   height: 1em;
   text-align: center;
-  /*border-width: 1pt;
-  border-style: solid;*/
   border-radius: 2pt;
   vertical-align: middle;
   position: relative;
   color: #000;
   width: 20pt;
 }
-/*td .conclusion {
-  min-width: 100%;
-}*/
 .conclusion.inline {
   margin: 0;
   vertical-align: top;

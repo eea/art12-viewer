@@ -10,13 +10,17 @@ from flask_security.forms import (
     unique_user_email,
 )
 
-# from .auth import auth
 from .security import (
     no_ldap_user,
     custom_unique_user_email,
     check_duplicate_with_local_db,
     check_duplicate_with_ldap,
 )
+
+
+EMAIL_LABEL = "Email address"
+EMAIL_REQUIRED = "Email is required"
+INVALID_EMAIL = "Invalid email address"
 
 
 class CustomEmailStringField(StringField):
@@ -41,15 +45,6 @@ class EeaRegisterFormBase(object):
 
     def __init__(self, *args, **kwargs):
         super(EeaRegisterFormBase, self).__init__(*args, **kwargs)
-        # Dataset = auth.models.Dataset
-        # DicCountryCode = models.DicCountryCode
-        # dataset = Dataset.query.order_by(Dataset.id.desc()).first()
-        # countries = (DicCountryCode.query
-        #     .with_entities(DicCountryCode.codeEU, DicCountryCode.name)
-        #     .filter(DicCountryCode.dataset_id == dataset.id)
-        #     .distinct()
-        #     .order_by(DicCountryCode.name)
-        #     .all())
         countries = []
         self.country_options.choices = (
             [("", "")] + countries + [("--", "Choose another country ...")]
@@ -69,10 +64,10 @@ class EeaAdminEditUserForm(EeaRegisterFormBase, FlaskForm):
         "Active", description="User is allowed to login and gain roles."
     )
     email = StringField(
-        "Email address",
+        EMAIL_LABEL,
         validators=[
-            RequiredLocalize("Email is required"),
-            Email("Invalid email address"),
+            RequiredLocalize(EMAIL_REQUIRED),
+            Email(INVALID_EMAIL),
             custom_unique_user_email,
         ],
     )
@@ -80,10 +75,10 @@ class EeaAdminEditUserForm(EeaRegisterFormBase, FlaskForm):
 
 class EeaLDAPRegisterForm(EeaRegisterFormBase, RegisterFormMixin, FlaskForm):
     email = StringField(
-        "Email address",
+        EMAIL_LABEL,
         validators=[
-            RequiredLocalize("Email is required"),
-            Email("Invalid email address"),
+            RequiredLocalize(EMAIL_REQUIRED),
+            Email(INVALID_EMAIL),
         ],
     )
 
@@ -99,10 +94,10 @@ class EeaLocalRegisterForm(EeaRegisterFormBase, ConfirmRegisterForm):
     )
 
     email = CustomEmailStringField(
-        "Email address",
+        EMAIL_LABEL,
         validators=[
-            RequiredLocalize("Email is required"),
-            Email("Invalid email address"),
+            RequiredLocalize(EMAIL_REQUIRED),
+            Email(INVALID_EMAIL),
             unique_user_email,
         ],
     )

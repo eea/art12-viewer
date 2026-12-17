@@ -344,3 +344,11 @@ def test_factsheet_rejects_invalid_species_code(app, client):
 def test_login_password_not_remembered(app, client):
     page = client.get(flask.url_for("views.login"))
     assert 'autocomplete="off"' in page.text
+
+
+def test_datasheet_is_read_only(app, client):
+    DatasetFactory(id=4)
+    response = client.post(
+        flask.url_for("wiki.datasheet", period=4, subject="A001"), expect_errors=True
+    )
+    assert response.status_code == 405

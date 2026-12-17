@@ -6,183 +6,87 @@ var safeTooltip = function (text) {
 };
 
 // jQuery Power Tip
+var showTooltip = function (cell, html, place, smart, mouseOnToPopup) {
+    cell.data('powertip', html);
+    cell.powerTip({
+        placement: place,
+        smartPlacement: smart,
+        mouseOnToPopup: mouseOnToPopup,
+        offset: 0,
+    });
+};
+
 $(document).ready(function () {
     $(".complex_datatable td, .complex_datatable th").each(function () {
-        var type = $(this).data('tooltip');
-        var place = $(this).data('tooltip-place');
-        if (place == undefined) {
-            place = "sw-alt";
+        var cell = $(this);
+        var place = cell.data('tooltip-place') || "sw-alt";
+        var title = cell.attr('title');
+
+        if (cell.data('tooltip') === 'html') {
+            showTooltip(cell, cell.find('.tooltip-html').html(), place, false, true);
+            return;
         }
-
-        switch (type) {
-            case 'mouseover':
-                var tooltip = $(this).attr('title');
-                if (tooltip) {
-                    tooltip = safeTooltip(tooltip).replace(/\n/g, '<br />');
-                    $(this).data('powertip', tooltip);
-                    $(this).powerTip({
-                        placement: place,
-                        smartPlacement: true,
-                        mouseOnToPopup: true,
-                        offset: 0,
-                    });
-                }
-                $(this).removeAttr('title');
-                break;
-
-            case 'html':
-                var br = $(this).find('.br').text();
-                if (br != undefined) {
-                    br = br.replace(/\n/g, '<br />');
-                }
-                var tooltip = $(this).find('.tooltip-html').html();
-                $(this).data('powertip', tooltip);
-                $(this).powerTip({
-                    placement: place,
-                    mouseOnToPopup: true,
-                    offset: 0,
-                });
-                break;
-
-            default:
-                var tooltip = $(this).attr('title');
-                if (tooltip) {
-                    tooltip = safeTooltip(tooltip).replace(/\n/g, '<br />');
-                    $(this).data('powertip', tooltip);
-                    $(this).powerTip({
-                        placement: place,
-                        smartPlacement: true,
-                        offset: 0,
-                    });
-                    $(this).removeAttr('title');
-                }
+        if (title) {
+            var mouseover = cell.data('tooltip') === 'mouseover';
+            showTooltip(cell, safeTooltip(title).replaceAll('\n', '<br />'), place, true, mouseover);
+            cell.removeAttr('title');
+        } else if (cell.data('tooltip') === 'mouseover') {
+            cell.removeAttr('title');
         }
     });
 });
 
+// Replaces the options of a select box with [value, label] pairs, keeping the
+// selected value when it is still one of them.
+var fillSelect = function (select, options, selected) {
+    select.empty();
+    $.each(options, function (index, element) {
+        var option = $('<option></option>').text(element[1]).val(element[0]);
+        if (element[0] == selected) {
+            option.prop('selected', true);
+        }
+        select.append(option);
+    });
+};
+
+var loadOptions = function (url, params, select, selected) {
+    $.ajax({
+        type: 'GET',
+        url: url,
+        data: params,
+        dataType: 'json',
+        success: function (options) {
+            fillSelect(select, options, selected);
+        },
+        error: function () {
+            alert('Error on selection');
+        }
+    });
+};
+
 $(document).ready(function () {
     $('#period').on('change', function () {
-        var option = $(this).find(':selected');
-        var value = option.val();
-        var subject_selected = $('#subject option:selected').val();
-        $('#subject').data('subject', subject_selected);
-
-        if ($('#subject')){
-          var data = {'dataset_id': value};
-          var url = $(this).data('href');
-          $.ajax({
-            type: "GET",
-            url: url,
-            data: data,
-            dataType: 'html',
-            success: function(resp) {
-              var data = JSON.parse(resp);
-              var subject_selected = $('#subject').data('subject');
-              $('#subject').empty();
-              $.each(data, function(index, element) {
-                if (element[0] == subject_selected){
-                  $('#subject').append(
-                  $("<option selected></option>")
-                    .text(element[1])
-                    .val(element[0])
-                  );
-                }
-                else{
-                  $('#subject').append(
-                  $("<option></option>")
-                    .text(element[1])
-                    .val(element[0])
-                  );
-                }
-              });
-            },
-            error: function(resp) {
-              alert('Error on selection')
-            }
-          });
+        var period = $(this).find(':selected').val();
+        var subject = $('#subject');
+        var country = $('#country');
+        if (subject.length) {
+            loadOptions($(this).data('href'), {'dataset_id': period}, subject,
+                        subject.find(':selected').val());
         }
-
-        var option = $(this).find(':selected');
-        var value = option.val();
-        var country_selected = $('#country').find(':selected').val();
-        $('#country').data('country', subject_selected);
-        var data = {'dataset_id': value};
-        var url = $(this).data('href-countries');
-        if ($('#country')){
-        $.ajax({
-            type: "GET",
-            url: url,
-            data: data,
-            dataType: 'html',
-            success: function(resp) {
-                var data = JSON.parse(resp);
-                $('#country').empty();
-                $.each(data, function(index, element) {
-                    var country_selected = $('#country').data('country');
-                    if (element[0] == country_selected){
-                      $('#country').append(
-                        $("<option selected></option>")
-                            .text(element[1])
-                            .val(element[0])
-                    );
-                    }
-                    else{
-                    $('#country').append(
-                        $("<option></option>")
-                            .text(element[1])
-                            .val(element[0])
-                    );
-                    }
-                });
-            },
-            error: function(resp) {
-                alert('Error on selection')
-            }
-        });
+        if (country.length) {
+            loadOptions($(this).data('href-countries'), {'dataset_id': period}, country,
+                        country.find(':selected').val());
         }
     });
 
     $('#subject').on('change', function () {
-        var option = $(this).find(':selected');
-        var subject = option.val();
-        var subject_selected = $('#subject option:selected').val();
-        $('#subject').data('subject', subject_selected);
-
-        if ($('#subject')){
-          var data = {'dataset_id': $('#period').find(':selected').val(),
-                      'subject': subject};
-          var url = $(this).data('href');
-          $.ajax({
-            type: "GET",
-            url: url,
-            data: data,
-            dataType: 'html',
-            success: function(resp) {
-              var data = JSON.parse(resp);
-              var subject_selected = $('#reported_name').data('subject');
-              $('#reported_name').empty();
-              $.each(data, function(index, element) {
-                if (element[0] == subject_selected){
-                  $('#reported_name').append(
-                  $("<option selected></option>")
-                    .text(element[1])
-                    .val(element[0])
-                  );
-                }
-                else{
-                  $('#reported_name').append(
-                  $("<option></option>")
-                    .text(element[1])
-                    .val(element[0])
-                  );
-                }
-              });
-            },
-            error: function(resp) {
-              alert('Error on selection')
-            }
-          });
-        }
+        var reportedName = $('#reported_name');
+        var params = {
+            'dataset_id': $('#period').find(':selected').val(),
+            'subject': $(this).find(':selected').val()
+        };
+        loadOptions($(this).data('href'), params, reportedName,
+                    reportedName.find(':selected').val());
     });
 
     var copy_alert = 'Copying the data is not allowed';
@@ -249,125 +153,31 @@ $(function() {
     });
 
 
-    $('body').on('click', '#show-eu-map', function (evt) {
+    $('body').on('click', '.js-show-eu-map', function (evt) {
         var url = $(this).data('url');
         if (url != "") {
-            title = "EU map of population trend";
+            var title = "EU map of population trend";
             var params = "left=400,top=100,width=510,height=880," +
                 "toolbar=0,resizable=0,scrollbars=0";
             window.open(url, title, params).focus();
         }
     });
 
-    $('body').on('click', '#wikibutton', function (evt) {
+    $('body').on('click', '.js-wiki-popup', function (evt) {
         evt.preventDefault();
-        var button = $(this);
-        var url = button.attr('href');
-        var name = '';
         var params = 'height=600,width=600,screenX=300,screenY=100,scrollbars=1';
-        var popup = window.open(url, name, params);
-        popup.focus();
-
+        window.open($(this).data('url'), '', params).focus();
     });
 
-    $('body').on('click', '#show-map', function(evt) {
+    $('body').on('click', '.js-show-map', function(evt) {
         var url = $(this).data('url');
         if (url != "") {
-            title = "Map";
+            var title = "Map";
             var params = "left=400,top=100,width=1000,height=600," +
                             "toolbar=0,resizable=0,scrollbars=0";
             window.open(url, title, params).focus();
         }
     });
-});
-
-
-$(document).ready(function () {
-  var popouts = $(".popout");
-  var popoutButtons = $("[data-popout]");
-
-  // Open popout
-  $(popoutButtons).on('click', function (event) {
-      event.stopPropagation();
-      var similar = $(this).data('popout');
-      var intendedTarget = $(this).closest('.popout-wrapper').find(".popout");
-      if ( $(intendedTarget).hasClass('open') ) {
-          $(intendedTarget).removeClass('open');
-      } else {
-          // $(".popout." + similar).removeClass('open'); // to close similar
-          $(".popout").removeClass('open');
-          $(intendedTarget).addClass('open');
-      }
-  });
-
-  // Close popout
-  $('.popout').on('click', '.close', function () {
-      $(this).closest('.popout').toggleClass('open');
-  });
-  $('.popout').on('click', function (event) {
-      event.stopPropagation();
-  });
-  $('html').on('click', function() {
-      $(popouts).removeClass('open');
-  });
-
-  // Assesment
-  $('.popout.assesment').each(function () {
-      var method = $(this).find("select");
-      var radios = $(this).find("input[type='radio']");
-      var preview = $(this).closest('.popout-wrapper').find(".conclusion.select");
-      var previewValue = $(preview).data('value');
-      var prevSecondClick = $(radios).filter(':checked');
-      var currentClass = $(preview).data('initial');
-
-      var updateSelect = function () {
-          if ($(this).val()) {
-              $(preview).children('.selected-value').removeClass('hidden').text( $(this).val() );
-          } else {
-              $(preview).children('.selected-value').addClass('hidden').text( $(this).val() );
-          }
-      };
-
-      var updateRadio = function (event) {
-          event.stopPropagation();
-          conclusionClass = $(this).data('class');
-          // Match selected conclusion
-          $(preview).removeClass(currentClass);
-          if (currentClass != conclusionClass) {
-              currentClass = conclusionClass;
-              $(preview).addClass(currentClass);
-          } else {
-              currentClass = false;
-              $(preview).removeClass(currentClass);
-          }
-          // Uncheck radio button
-          var secondClick = $(this).attr('secondClick');
-          if (secondClick == "false" || secondClick == undefined) {
-              $(prevSecondClick).attr('secondClick', false);
-              $(this).attr('secondClick', true);
-          } else {
-              $(this).attr('secondClick', false);
-              this.checked = false;
-          }
-          // update value
-          if (previewValue == 'radio') {
-              var checked = $(radios).filter(':checked');
-              if ($(checked).val())
-                  $(preview).children('.selected-value').removeClass('hidden').text($(checked).val());
-              else
-                  $(preview).children('.selected-value').addClass('hidden').text('');
-          }
-          prevSecondClick = this;
-      };
-
-      // Value
-      if (previewValue == 'method') {
-          $(method).on('change', updateSelect);
-      }
-
-      // Radios
-      $(radios).on('click', updateRadio);
-  });
 });
 
 

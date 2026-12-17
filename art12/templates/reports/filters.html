@@ -2,7 +2,7 @@
       method="get">
 
   <div class="box-col width-180">
-    <label>{{ filter_form.period.label }}</label>
+    {{ filter_form.period.label }}
     {{ filter_form.period(
       class="select2-period",
       **{'data-href': url_for('.filter_form'),
@@ -11,7 +11,7 @@
   </div>
 
   <div class="box-col width-240">
-    <label>{{ filter_form.country.label }}</label>
+    {{ filter_form.country.label }}
     {{ filter_form.country(
       class="select2-country",
       **{'data-href': country_url}

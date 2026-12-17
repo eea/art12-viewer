@@ -8,6 +8,9 @@ from .auth import auth
 
 csrf = CSRFProtect()
 
+# the passlib scheme of new password hashes
+HASH_SCHEME = "argon2"
+
 
 class Auth(object):
     def __init__(self, models, security_ext, homepage):
@@ -22,7 +25,7 @@ class Auth(object):
                 "SECURITY_POST_CONFIRM_VIEW": self.homepage,
                 # New hashes use argon2; old ldap_salted_sha1 hashes are still
                 # accepted and upgraded on the user's next local login.
-                "SECURITY_PASSWORD_HASH": "argon2",
+                "SECURITY_PASSWORD_HASH": HASH_SCHEME,
                 "SECURITY_SEND_PASSWORD_CHANGE_EMAIL": False,
                 "SECURITY_EMAIL_SUBJECT_REGISTER": (
                     "Please confirm your email address for "
