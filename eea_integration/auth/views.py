@@ -117,7 +117,8 @@ def register_ldap():
             user = datastore.create_user(
                 id=user_id,
                 is_ldap=True,
-                password="",
+                # EIONET users authenticate via LDAP; no local password
+                password=None,
                 confirmed_at=datetime.now(UTC),
                 **form.to_dict(only_user=True),
             )
@@ -143,7 +144,8 @@ def register_ldap():
 @auth.route("/auth/create_ldap", methods=["GET", "POST"])
 @require_admin
 def admin_create_ldap():
-    user_id = flask.request.form.get("user_id")
+    # first step: typed in the form; second step: in the URL of the form
+    user_id = flask.request.form.get("user_id") or flask.request.args.get("user_id")
 
     if user_id is None:
         form = EeaLDAPRegisterForm()
@@ -155,11 +157,11 @@ def admin_create_ldap():
         return flask.redirect(flask.url_for(".admin_create_ldap"))
 
     initial_data = _get_initial_ldap_data(user_id)
+    if initial_data is None:
+        flask.flash('User "%s" not found in Eionet.' % user_id, "error")
+        return flask.redirect(flask.url_for(".admin_create_ldap"))
 
     if "_fields_from_ldap" in flask.request.form:
-        if initial_data is None:
-            flask.flash('User "%s" not found in Eionet.' % user_id, "error")
-            return flask.redirect(flask.url_for(".admin_create_ldap"))
         form = EeaLDAPRegisterForm(ImmutableMultiDict(initial_data))
     else:
         form = EeaLDAPRegisterForm(flask.request.form)
@@ -186,6 +188,7 @@ def admin_create_ldap():
         **{
             "user_id": user_id,
             "register_user_form": form,
+            "form_action": flask.url_for(".admin_create_ldap", user_id=user_id),
         },
     )
 

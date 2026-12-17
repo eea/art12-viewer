@@ -1,6 +1,8 @@
 import logging
+import re
 import subprocess
 import time
+from urllib.parse import quote
 
 import requests
 
@@ -40,6 +42,9 @@ from art12.utils import slugify
 
 logger = logging.getLogger(__name__)
 
+# species codes, ex: A001, A007-B, A391-X
+SPECIES_CODE = re.compile(r"^[A-Za-z0-9_.-]{1,50}$")
+
 factsheet_manager = AppGroup("factsheet")
 factsheet = Blueprint("factsheet", __name__)
 
@@ -78,12 +83,29 @@ def get_arg(kwargs, key, default=None):
     return arg[0] if isinstance(arg, list) else arg or default
 
 
-def get_query_result(engine, query, value):
-    sql = text(query).bindparams(bindparam("value", String))
-    result = []
+def run_query(engine, sql, params):
+    """All the rows of a query (bound parameters), read before the connection
+    is closed."""
     with engine.connect() as conn:
-        result = conn.execute(statement=sql, parameters={"value": value})
-    return ", ".join([row[0] for row in result if row[0]])
+        return conn.execute(sql, params).all()
+
+
+def get_query_rows(engine, query, value):
+    sql = text(query).bindparams(bindparam("value", String))
+    return run_query(engine, sql, {"value": value})
+
+
+def get_query_result(engine, query, value):
+    return ", ".join([row[0] for row in get_query_rows(engine, query, value) if row[0]])
+
+
+def get_subject(kwargs):
+    """The species code of the request, None when there is none. Anything that
+    is not a species code is a 404."""
+    subject = get_arg(kwargs, "subject")
+    if subject and not SPECIES_CODE.match(subject):
+        abort(404)
+    return subject
 
 
 class DummyCls(object):
@@ -144,34 +166,28 @@ class BirdFactsheet(MethodView):
         sql = text(MS_TABLE_Q).bindparams(
             bindparam("subject", String), bindparam("period", Integer)
         )
-        result = []
-        with self.tool_engine.connect() as conn:
-            result = conn.execute(
-                sql,
-                subject=str(self.subject),  # Explicitly cast subject to String
-                period=int(self.period),  # Explicitly cast period to Integer
-            )
-        obj.ms_birds = [DummyCls(**dict(row.items())) for row in result]
+        rows = run_query(
+            self.tool_engine,
+            sql,
+            {"subject": str(self.subject), "period": int(self.period)},
+        )
+        obj.ms_birds = [DummyCls(**row._mapping) for row in rows]
 
     def is_spa_trigger(self):
         sql = text(SPA_TRIGGER_Q).bindparams(bindparam("subject", String))
-        result = []
-        with self.engine.connect() as conn:
-            result = conn.execute(sql, subject=self.subject)
-        row = result and result.first()
-        return row and row["count"] > 0
+        rows = run_query(self.engine, sql, {"subject": self.subject})
+        return bool(rows) and rows[0]._mapping["count"] > 0
 
     def set_list_property(self, obj, prop_name, query):
-        result = self.get_query_result(self.engine, query, self.subject)
-        list_obj = [DummyCls(**dict(row.items())) for row in result]
-        setattr(obj, prop_name, list_obj)
+        rows = get_query_rows(self.engine, query, self.subject)
+        setattr(obj, prop_name, [DummyCls(**row._mapping) for row in rows])
 
     def get_context_data(self, **kwargs):
         try:
             self.period = int(get_arg(kwargs, "period", app.config["DEFAULT_PERIOD"]))
         except ValueError:
             self.period = app.config["DEFAULT_PERIOD"]
-        self.subject = get_arg(kwargs, "subject")
+        self.subject = get_subject(kwargs)
         self.engine = db.get_engine("factsheet")
         self.tool_engine = db.get_engine()
 
@@ -247,16 +263,13 @@ class FactsheetHeader(MethodView):
             period = int(get_arg(kwargs, "period", app.config["DEFAULT_PERIOD"]))
         except ValueError:
             abort(404)
-        subject = get_arg(kwargs, "subject")
-        period = get_arg(kwargs, "period")
+        subject = get_subject(kwargs)
 
         bird = EtcDataBird.query.filter_by(
             speciescode=subject, dataset_id=period
         ).first_or_404()
         factsheet_engine = db.get_engine("factsheet")
-        result = get_query_result(factsheet_engine, SUBUNIT_Q, subject)
-        row = result and result.first()
-        subunit = row and row["sub_unit"]
+        subunit = get_query_result(factsheet_engine, SUBUNIT_Q, subject)
 
         return {
             "period": bird.dataset.name,
@@ -295,11 +308,17 @@ def check_if_species_is_non_native(subject, dataset):
 
 
 def get_factsheet_url(subject, dataset):
+    if not subject or not SPECIES_CODE.match(subject):
+        return None
     if check_if_species_is_non_native(subject, dataset):
-        return
+        return None
+    # slugify: only letters, digits and "-" from the name in the database
     pdf_file_name = BirdFactsheet.get_pdf_file_name(subject)
+    if not pdf_file_name:
+        return None
 
-    pdf_url = f"{app.config['PDF_URL_PREFIX']}/{pdf_file_name}.pdf"
+    # only checks a file under the configured PDF server (PDF_URL_PREFIX)
+    pdf_url = f"{app.config['PDF_URL_PREFIX']}/{quote(pdf_file_name)}.pdf"
     return pdf_url if pdf_exists(pdf_url) else None
 
 

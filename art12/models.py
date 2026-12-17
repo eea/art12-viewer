@@ -4,6 +4,7 @@ import ldap
 import os
 import sqlalchemy
 import sys
+import uuid
 
 from datetime import datetime
 from sqlalchemy import inspect
@@ -11,7 +12,7 @@ from sqlalchemy import inspect
 from flask_security import UserMixin, RoleMixin
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import BigInteger, SmallInteger
-from sqlalchemy.dialects.postgresql import BYTEA, TIMESTAMP
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from flask import current_app as app
 from sqlalchemy import (
     Column,
@@ -21,10 +22,8 @@ from sqlalchemy import (
     String,
     Text,
     ForeignKey,
-    DateTime,
     text,
     Boolean,
-    SmallInteger,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship
@@ -506,7 +505,8 @@ class RegisteredUser(Base, UserMixin):
     qualification = Column(String(255))
     account_date = Column(String(100), nullable=False)
     show_assessment = Column(BigInteger(), nullable=False, default=1)
-    active = Column(Boolean)
+    # unticked by an admin: the user cannot log in and is logged out
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     confirmed_at = db.Column(TIMESTAMP(timezone=True))
     is_ldap = db.Column(Boolean, nullable=False, default=False)
     roles = db.relationship(
@@ -516,13 +516,17 @@ class RegisteredUser(Base, UserMixin):
     )
     # argon2 hashes are ~100 chars; NULL for EIONET (LDAP) users
     password = db.Column(String(255))
-    fs_uniquifier = db.Column(String(64), nullable=False)
+    fs_uniquifier = db.Column(String(64), unique=True, nullable=False)
 
     def has_role(self, role):
         return role in [r.name for r in self.roles]
 
     @staticmethod
     def try_login(username, password):
+        if not password:
+            # A bind with an empty password is an "unauthenticated bind",
+            # which many LDAP servers accept as a successful anonymous login
+            raise ldap.INVALID_CREDENTIALS()
         conn = get_ldap_connection()
         user_dn = "uid=%s,ou=Users,o=EIONET,l=Europe" % ldap.dn.escape_dn_chars(
             username
@@ -533,15 +537,37 @@ class RegisteredUser(Base, UserMixin):
     def is_authenticated(self):
         return True
 
+    @property
     def is_active(self):
-        return True
+        return bool(self.active)
 
     @property
     def is_anonymous(self):
         return False
 
     def get_id(self):
-        return str(self.id)
+        # Kept in the session cookie. It changes when the password changes or
+        # the account is deactivated, which ends the user's other sessions.
+        return self.fs_uniquifier
+
+    def rotate_session_id(self):
+        self.fs_uniquifier = uuid.uuid4().hex
+
+
+def _persistent(target):
+    return sqlalchemy.inspect(target).persistent
+
+
+@sqlalchemy.event.listens_for(RegisteredUser.password, "set", active_history=True)
+def _password_changed(target, value, oldvalue, initiator):
+    if _persistent(target) and value != oldvalue:
+        target.rotate_session_id()
+
+
+@sqlalchemy.event.listens_for(RegisteredUser.active, "set", active_history=True)
+def _active_changed(target, value, oldvalue, initiator):
+    if _persistent(target) and not value and oldvalue:
+        target.rotate_session_id()
 
 
 class Role(Base, RoleMixin):

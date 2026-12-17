@@ -13,7 +13,7 @@
       <dt>International action plan</dt>
       <dd>{{ obj.plan }}</dd>
     </dl>
-    {{ obj.wiki | safe }}
+    {{ obj.wiki | sanitize_html }}
 
     {% if obj.conclusion_status_level1_record or obj.conclusion_status_level2_record %}
       <p class="bold-text">

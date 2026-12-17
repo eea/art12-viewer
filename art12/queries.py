@@ -221,7 +221,8 @@ FROM (SELECT rs1.level2_code AS code,
                                           FROM lu_measures t)
                                           q_lu_measures
                                           LEFT JOIN lu_measures t_lu_measures
-                                                 ON q_lu_measures.level2_code = t_lu_measures.code) c
+                                                 ON q_lu_measures.level2_code =
+                                                    t_lu_measures.code) c
                                 ON ( c.code = m.measurecode )
                   WHERE  a.speciescode = :value
                          AND a.use_for_statistics = true

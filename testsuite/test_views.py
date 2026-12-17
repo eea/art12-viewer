@@ -13,9 +13,10 @@ from testsuite.factories import (
 )
 
 
-def force_login(client, fs_uniquifier=None):
+def force_login(client, user_id=None):
+    # the session holds fs_uniquifier, see conftest.create_user
     with client.session_transaction() as sess:
-        sess["_user_id"] = fs_uniquifier
+        sess["_user_id"] = f"{user_id}_fs"
         sess["_fresh"] = True
 
 

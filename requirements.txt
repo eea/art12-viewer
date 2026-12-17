@@ -1,7 +1,7 @@
 alembic==1.20.1
 argon2-cffi==25.1.0
 cssmin==0.2.0
-https://eggrepo.eea.europa.eu/d/eea.usersdb/f/eea.usersdb-2.6.zip
+eea.usersdb @ https://eggrepo.eea.europa.eu/d/eea.usersdb/f/eea.usersdb-2.6.zip#sha256=b5d82dca02301f69382358e546faae253c38bfc8877741ff54d6ec9d78f05ef4
 Flask-Admin==2.2.1
 Flask-Assets==2.1.0
 Flask-Limiter==4.1.1
@@ -13,12 +13,14 @@ Flask-Security==5.9.2
 Flask-SQLAlchemy==3.1.1
 Flask-WTF==1.3.0
 Flask==3.1.3
+gunicorn==27.0.1
 itsdangerous==2.2.0
 Jinja2==3.1.6
 jsmin==3.0.1
 libpass==1.9.4
 Mako==1.4.3
 MarkupSafe==3.0.4
+nh3==0.3.8
 openpyxl==3.1.5
 pandas==3.1.1
 path==17.1.1

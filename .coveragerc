@@ -1,0 +1,4 @@
+[run]
+# repository-relative paths in coverage.xml (art12/...), for SonarQube
+relative_files = True
+source = art12,eea_integration

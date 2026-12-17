@@ -8,7 +8,6 @@ Create Date: 2026-03-13 15:10:27.922215
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 revision = "0023"
 down_revision = "0022"

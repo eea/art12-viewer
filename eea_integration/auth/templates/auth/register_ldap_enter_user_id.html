@@ -21,8 +21,7 @@
 
     {{ form.csrf_token() }}
 
-    <input type="hidden" name="_fields_from_ldap" value="on">
-    <button type="submit">Search</button>
+    <button type="submit" name="_fields_from_ldap" value="on">Search</button>
   </form>
 {% endblock content %}
 

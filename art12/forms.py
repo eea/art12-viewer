@@ -55,10 +55,13 @@ class SummaryFilterForm(SpeciesMixin, CommonFilterForm):
             return []
 
         choices_dict = dict(self.subject.choices)
-        subject_name = choices_dict.get(subject, subject)
+        # unknown values (typed in the URL) are not shown back in the page
+        subject_name = choices_dict.get(subject)
+        if subject_name is None:
+            return super(SummaryFilterForm, self).get_selection()
         reported_name = self.reported_name.data
         if reported_name:
-            reported_name = dict(self.reported_name.choices).get(reported_name)
+            reported_name = dict(self.reported_name.choices).get(reported_name, "")
             return (
                 super(SummaryFilterForm, self).get_selection()
                 + [subject_name]
@@ -89,7 +92,6 @@ class ProgressFilterForm(CommonFilterForm):
             dataset_id = int(request.args.get("period", get_default_period()))
         except ValueError:
             abort(404)
-        dataset_id = request.args.get("period", get_default_period())
         self.dataset = Dataset.query.get_or_404(dataset_id)
 
     def get_selection(self):
@@ -107,6 +109,9 @@ class ReportsFilterForm(SpeciesMixin, CommonFilterForm):
     def __init__(self, *args, **kwargs):
         super(ReportsFilterForm, self).__init__(*args, **kwargs)
         self.country.choices = [("", "-")] + self.get_countries(self.dataset)
+        if self.country.data not in dict(self.country.choices):
+            # not a country of the period (typed in the URL): nothing selected
+            self.country.data = ""
 
     def get_selection(self):
         country_name = self.country.data
@@ -114,7 +119,7 @@ class ReportsFilterForm(SpeciesMixin, CommonFilterForm):
             return []
 
         choices_dict = dict(self.country.choices)
-        country_name = choices_dict.get(country_name, country_name)
+        country_name = choices_dict.get(country_name, "")
         return super(ReportsFilterForm, self).get_selection() + [country_name]
 
 
@@ -136,11 +141,6 @@ class ConfigForm(FlaskForm):
         ]
 
 
-class FileUploadForm(FlaskForm):
-    class Meta:
-        csrf = True
-
-
 class ChangeDetailsForm(FlaskForm):
     institution = StringField(label="Institution", validators=[Optional()])
     abbrev = StringField(label="Abbreviation", validators=[Optional()])
@@ -149,5 +149,10 @@ class ChangeDetailsForm(FlaskForm):
 
 
 class LoginForm(FlaskForm):
-    username = StringField("Username", [InputRequired()])
-    password = PasswordField("Password", [InputRequired()])
+    username = StringField(
+        "Username", [InputRequired()], render_kw={"autocomplete": "username"}
+    )
+    # not remembered by the browser (the scanners ask for it)
+    password = PasswordField(
+        "Password", [InputRequired()], render_kw={"autocomplete": "off"}
+    )

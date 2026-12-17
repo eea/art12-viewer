@@ -71,11 +71,12 @@ def clean_data(model, data):
         try:
 
             if math.isnan(data[field]):
-                if type(data[field]) == float or type(data[field]) == int:
+                if isinstance(data[field], (float, int)):
                     data[field] = None
                 else:
                     data[field] = ""
-        except:
+        except TypeError:
+            # not a number: kept as it is
             pass
 
 

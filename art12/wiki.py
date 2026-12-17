@@ -147,7 +147,8 @@ class AuditView(views.View):
             self.section.wiki_cls.subject == rq["subject"],
             self.section.wiki_cls.dataset_id == rq["period"],
         ).all()
-        if rq["period"] == "3":
+        # 2013-2018: the audit trails are per sub-specific unit
+        if rq["period"] == 3:
             wiki_body = self.get_wiki_changes_for_period_2018(rq, wikis)
         else:
             wiki_body = []

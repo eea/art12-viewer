@@ -83,7 +83,7 @@ def test_login_upgrades_legacy_sha1_hash_to_argon2(
     user = models.db.session.get(models.RegisteredUser, "foo")
     assert user.password.startswith("$argon2")
     # and the upgraded hash keeps working
-    client.get(flask.url_for("views.logout"))
+    client.get(flask.url_for("views.logout")).form.submit()
     assert _login(client, "foo", "p455w4rd").status_code == 302
 
 

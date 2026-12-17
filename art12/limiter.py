@@ -10,3 +10,7 @@ limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
 
 def login_rate_limit():
     return current_app.config.get("LOGIN_RATE_LIMIT", "10 per minute;50 per hour")
+
+
+def account_rate_limit():
+    return current_app.config.get("ACCOUNT_RATE_LIMIT", "5 per minute;20 per hour")

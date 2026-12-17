@@ -47,7 +47,7 @@ def ls():
 
 @user_manager.command
 def activate(user_id):
-    from art17.auth.common import set_user_active
+    from .common import set_user_active
 
     user = auth.models.RegisteredUser.query.get(user_id)
     set_user_active(user, True)
@@ -56,7 +56,7 @@ def activate(user_id):
 
 @user_manager.command
 def deactivate(user_id):
-    from art17.auth.common import set_user_active
+    from .common import set_user_active
 
     user = auth.models.RegisteredUser.query.get(user_id)
     set_user_active(user, False)
@@ -82,13 +82,15 @@ def info(user_id):
 
 @user_manager.command
 def reset_password(user_id):
-    from flask.ext.security.utils import encrypt_password
+    from getpass import getpass
+
+    from .security import encrypt_password
 
     user = auth.models.RegisteredUser.query.get(user_id)
     if user.is_ldap:
         print("Can't change password for EIONET users")
         return
-    plaintext_password = input("new password: ").decode("utf-8")
+    plaintext_password = getpass("new password: ")
     user.password = encrypt_password(plaintext_password)
     auth.models.db.session.commit()
     print(f"password for {user_id} has been changed")
@@ -102,8 +104,8 @@ def reset_password(user_id):
 role_manager = AppGroup("role")
 
 
-@role_manager.command
-def ls():
+@role_manager.command("ls")
+def role_ls():
     for role in auth.models.Role.query:
         print(f"{role.name}: {role.description}")
 

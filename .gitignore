@@ -21,3 +21,10 @@ rsync.key
 .coverage
 coverage.xml
 htmlcov
+
+# test/run-tests.sh, Jenkins
+test-reports/
+image.tar
+set_tags_result
+.scannerwork/
+.docker/

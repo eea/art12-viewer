@@ -8,6 +8,7 @@ from mock import patch
 from datetime import datetime, UTC
 import urllib
 from smart_getenv import getenv
+from sqlalchemy.engine import URL
 from sqlalchemy.sql import text
 from sqlalchemy.orm import close_all_sessions
 from flask_login import FlaskLoginClient
@@ -17,11 +18,14 @@ from art12.common import HOMEPAGE_VIEW_NAME
 from eea_integration.auth import UserDatastore, Auth
 
 
-if getenv("DB_PASSWORD_TEST"):
-    db_pass_test = ":" + getenv("DB_PASSWORD_TEST")
-else:
-    db_pass_test = ""
-
+# the test database, from the environment (see test/run-tests.sh)
+TEST_DATABASE_URL = URL.create(
+    "postgresql",
+    username=getenv("DB_USER_TEST"),
+    password=getenv("DB_PASSWORD_TEST") or None,
+    host=getenv("DB_HOST_TEST"),
+    database=getenv("DB_NAME_TEST"),
+)
 TEST_CONFIG = {
     "SERVER_NAME": "localhost",
     "SECRET_KEY": "test",
@@ -35,12 +39,7 @@ TEST_CONFIG = {
     "SESSION_PROTECTION": None,
     # "SECURITY_PASSWORD_SALT": 'salted',
     # "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-    "SQLALCHEMY_DATABASE_URI": "postgresql://{}{}@{}/{}".format(
-        getenv("DB_USER_TEST"),
-        db_pass_test,
-        getenv("DB_HOST_TEST"),
-        getenv("DB_NAME_TEST"),
-    ),
+    "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL.render_as_string(hide_password=False),
     "MAPS_FORMAT": "{code}_{suffix}.png",
     "MAPS_STATIC": "maps",
 }
@@ -145,14 +144,7 @@ def plone_auth(app, request):
     )
     auth_ext.init_app(app)
 
-    requests_patch = patch("eea_integration.auth.providers.requests")
-    requests = requests_patch.start()
-    request.addfinalizer(requests_patch.stop)
-
-    whoami_data = {"user_id": None, "is_ldap_user": False}
-    requests.get.return_value.json.return_value = whoami_data
-
-    return whoami_data
+    return {"user_id": None, "is_ldap_user": False}
 
 
 def create_user(user_id, role_names=[], name="", institution="", ms=""):

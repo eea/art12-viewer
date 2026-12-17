@@ -9,10 +9,10 @@
 <div class="wiki">
   <div id="active-wiki">
     {% for body in wiki_body %}
-      {% if dataset == '3' %}
-        {{ break_audit_text(body) | safe }}
+      {% if dataset == 3 %}
+        {{ break_audit_text(body) | sanitize_html }}
       {% else %}
-        {{ body | safe }}
+        {{ body | sanitize_html }}
       {% endif %}
     {% endfor %}
   </div>

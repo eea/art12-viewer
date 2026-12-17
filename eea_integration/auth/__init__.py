@@ -1,8 +1,7 @@
 from flask_security import Security
 from flask_wtf.csrf import CSRFProtect
 
-from .security import UserDatastore, current_user
-from .providers import DebugAuthProvider
+from .security import UserDatastore, current_user  # noqa: F401 (used by the app)
 from .forms import EeaForgotPasswordForm
 from .common import ugly_fix
 from .auth import auth
@@ -17,9 +16,6 @@ class Auth(object):
         self.homepage = homepage
 
     def init_app(self, app):
-        if app.config.get("AUTH_DEBUG"):
-            DebugAuthProvider().init_app(app)
-
         app.config.update(
             {
                 "SECURITY_CONFIRMABLE": True,
@@ -68,4 +64,4 @@ class Auth(object):
         auth.HOMEPAGE = self.homepage
 
 
-import eea_integration.auth.views  # make sure views get registered
+import eea_integration.auth.views  # noqa: F401,E402 (registers the views)

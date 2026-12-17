@@ -1,9 +1,10 @@
 import json
 import ldap
 import logging
+import re
 import uuid
 
-from datetime import datetime
+from datetime import datetime, UTC
 
 from flask import flash, g, redirect, render_template, request, url_for, abort
 from flask.views import View
@@ -24,7 +25,7 @@ from art12.common import HOMEPAGE_VIEW_NAME
 from art12.common import TemplateView, get_map_path, get_map_url
 from art12.common import get_eu_map_breeding_url, get_eu_map_winter_url
 from art12.definitions import EU_COUNTRY
-from art12.factsheet import get_factsheet_url
+from art12.factsheet import SPECIES_CODE, get_factsheet_url
 from art12.forms import (
     ProgressFilterForm,
     ReportsFilterForm,
@@ -35,6 +36,9 @@ from art12.mixins import SpeciesMixin
 from art12.models import Dataset, LuDataBird, LuRestrictedDataBird, RegisteredUser, db
 
 logger = logging.getLogger(__name__)
+
+# ex: breeding, winter (part of the map file names)
+MAP_SUFFIX = re.compile(r"^[A-Za-z0-9_-]{1,30}$")
 
 
 class Homepage(TemplateView):
@@ -296,8 +300,10 @@ class EuMap(TemplateView):
     template_name = "summary/eu_map.html"
 
     def get_context_data(self, **kwargs):
-        speciescode = request.args["speciescode"]
-        suffix = request.args["suffix"]
+        speciescode = request.args.get("speciescode", "")
+        suffix = request.args.get("suffix", "")
+        if not MAP_SUFFIX.match(suffix) or not SPECIES_CODE.match(speciescode):
+            abort(404)
         map_path = get_map_path(speciescode, suffix)
         map_url = url_for("static", filename=map_path) if map_path else None
         return {"map_url": map_url}
@@ -305,11 +311,18 @@ class EuMap(TemplateView):
 
 @login_manager.user_loader
 def load_user(id=None):
-    return db.session.get(RegisteredUser, id)
+    """The session holds the user's fs_uniquifier (see RegisteredUser.get_id):
+    sessions end when it changes (new password) or the user is deactivated."""
+    if not id:
+        return None
+    user = RegisteredUser.query.filter_by(fs_uniquifier=id).first()
+    if user is None or not user.is_active:
+        return None
+    return user
 
 
-def try_local_login(username, password):
-    user = RegisteredUser.query.filter_by(id=username).first()
+def try_local_login(user, password):
+    """Check the local password of a local (non EIONET) account."""
     # EIONET accounts must authenticate against LDAP, never the local hash
     if not user or user.is_ldap or not user.password:
         return False
@@ -320,9 +333,60 @@ def try_local_login(username, password):
         # Silently move the user from ldap_salted_sha1 to argon2
         user.password = new_hash
         db.session.commit()
-    login_user(user)
-    g.user = user
     return True
+
+
+def create_ldap_user(username):
+    """The local record of an EIONET user, at their first login."""
+    initial_data = _get_initial_ldap_data(username) or {}
+    user = RegisteredUser(
+        id=username,
+        name=initial_data.get("name"),
+        email=initial_data.get("email"),
+        institution=initial_data.get("institution"),
+        qualification=initial_data.get("qualification"),
+        # EIONET users authenticate via LDAP; no local password copy
+        password=None,
+        is_ldap=True,
+        fs_uniquifier=uuid.uuid4().hex,
+        confirmed_at=datetime.now(UTC),
+        account_date=datetime.now(UTC).strftime("%Y-%m-%d %H:%M"),
+    )
+    set_user_active(user, True)
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+INVALID_LOGIN = "Invalid username or password. Please try again."
+LDAP_UNAVAILABLE = (
+    "The Eionet login service is temporarily unavailable. Please try again later."
+)
+
+
+def authenticate(username, password):
+    """The user the credentials belong to, or an error message."""
+    user = RegisteredUser.query.filter_by(id=username).first()
+    try:
+        RegisteredUser.try_login(username, password)
+    except ldap.INVALID_CREDENTIALS:
+        return (user, None) if try_local_login(user, password) else (None, INVALID_LOGIN)
+    except ldap.LDAPError:
+        # LDAP down/timing out: local accounts can still log in
+        logger.exception("LDAP error during login of %r", username)
+        if try_local_login(user, password):
+            return user, None
+        return None, LDAP_UNAVAILABLE
+    # The EIONET password is right
+    if user is None:
+        return create_ldap_user(username), None
+    if not user.is_ldap:
+        # A local account with the same name as an EIONET account belongs to
+        # somebody else: only its own (local) password opens it
+        if try_local_login(user, password):
+            return user, None
+        return None, INVALID_LOGIN
+    return user, None
 
 
 class LoginView(TemplateView):
@@ -332,10 +396,7 @@ class LoginView(TemplateView):
         if current_user.is_authenticated:
             flash("You are already logged in.")
             return redirect(url_for(HOMEPAGE_VIEW_NAME))
-        form = LoginForm(request.form)
-        if form.errors:
-            flash(form.errors, "danger")
-        return render_template("login.html", form=form)
+        return render_template("login.html", form=LoginForm())
 
     def post(self, *args, **kwargs):
         if current_user.is_authenticated:
@@ -343,59 +404,29 @@ class LoginView(TemplateView):
             return redirect(url_for(HOMEPAGE_VIEW_NAME))
         form = LoginForm(request.form)
         if not form.validate():
-            flash("Invalid username or password. Please try again.", "danger")
+            flash(INVALID_LOGIN, "danger")
             return render_template("login.html", form=form)
-        username = form.username.data
-        password = form.password.data
-        try:
-            RegisteredUser.try_login(username, password)
-        except ldap.INVALID_CREDENTIALS:
-            if not try_local_login(username, password):
-                flash("Invalid username or password. Please try again.", "danger")
-                return render_template("login.html", form=form)
-        except ldap.LDAPError:
-            # LDAP down/timing out: local accounts can still log in
-            logger.exception("LDAP error during login of %r", username)
-            if not try_local_login(username, password):
-                flash(
-                    "The Eionet login service is temporarily unavailable. "
-                    "Please try again later.",
-                    "danger",
-                )
-                return render_template("login.html", form=form)
-
-        user = RegisteredUser.query.filter_by(id=username).first()
-
-        if not user:
-            initial_data = _get_initial_ldap_data(username) or {}
-            user = RegisteredUser(
-                id=username,
-                name=initial_data.get("name"),
-                email=initial_data.get("email"),
-                institution=initial_data.get("institution"),
-                qualification=initial_data.get("qualification"),
-                # EIONET users authenticate via LDAP; no local password copy
-                password=None,
-                is_ldap=True,
-                fs_uniquifier=uuid.uuid4().hex,
-                confirmed_at=datetime.utcnow(),
-                account_date=datetime.utcnow().strftime("%Y-%m-%d %H:%M"),
-            )
-            set_user_active(user, True)
-            db.session.add(user)
-            db.session.commit()
+        user, error = authenticate(form.username.data, form.password.data)
+        if error is None and not user.is_active:
+            # same message: does not tell which accounts exist
+            error = INVALID_LOGIN
+        if error:
+            flash(error, "danger")
+            return render_template("login.html", form=form)
         login_user(user)
         g.user = user
         flash("You have successfully logged in.", "success")
         return redirect(url_for(HOMEPAGE_VIEW_NAME))
 
-        if form.errors:
-            flash(form.errors, "danger")
-
-        return render_template("login.html", form=form)
-
 
 class LogoutView(TemplateView):
     def get(self, *args, **kwargs):
+        # a POST (with the CSRF token): a link on another site cannot log
+        # users out
+        if current_user.is_anonymous:
+            return redirect(url_for(HOMEPAGE_VIEW_NAME))
+        return render_template("logout.html")
+
+    def post(self, *args, **kwargs):
         logout_user()
         return redirect(url_for(HOMEPAGE_VIEW_NAME))

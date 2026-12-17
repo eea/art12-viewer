@@ -9,9 +9,10 @@ from art12.models import db, RegisteredUser
 from testsuite.conftest import create_user
 
 
-def force_login(client, fs_uniquifier=None):
+def force_login(client, user_id=None):
+    # the session holds fs_uniquifier, see conftest.create_user
     with client.session_transaction() as sess:
-        sess["_user_id"] = fs_uniquifier
+        sess["_user_id"] = f"{user_id}_fs"
         sess["_fresh"] = True
 
 
@@ -70,7 +71,7 @@ def test_admin_creates_ldap(app, plone_auth, client, outbox, ldap_user_info):
 
     enter_user_id_page = client.get(flask.url_for("auth.admin_create_ldap"))
     enter_user_id_page.form["user_id"] = "foo"
-    register_page = enter_user_id_page.form.submit()
+    register_page = enter_user_id_page.form.submit("_fields_from_ldap")
 
     register_page.form["institution"] = "foo institution"
 
@@ -131,6 +132,8 @@ def test_change_local_password(app, plone_auth, client):
     models.db.session.commit()
     old_enc_password = encrypt_password("my old pw")
     foo.password = old_enc_password
+    # a new password ends the sessions: the one below is opened after it
+    foo.fs_uniquifier = "foo_fs"
     force_login(client, "foo")
     models.db.session.add(foo)
     models.db.session.commit()

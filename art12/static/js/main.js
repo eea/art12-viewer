@@ -1,3 +1,10 @@
+// The title attributes are text (database values), shown as HTML by PowerTip:
+// escaped, only the formatting tags used in the column headers are kept.
+var safeTooltip = function (text) {
+    var escaped = $('<div>').text(text).html();
+    return escaped.replace(/&lt;(\/?)(br|sup|sub|b|i|em|strong)\s*\/?&gt;/gi, '<$1$2>');
+};
+
 // jQuery Power Tip
 $(document).ready(function () {
     $(".complex_datatable td, .complex_datatable th").each(function () {
@@ -11,7 +18,7 @@ $(document).ready(function () {
             case 'mouseover':
                 var tooltip = $(this).attr('title');
                 if (tooltip) {
-                    tooltip = tooltip.replace(/\n/g, '<br />');
+                    tooltip = safeTooltip(tooltip).replace(/\n/g, '<br />');
                     $(this).data('powertip', tooltip);
                     $(this).powerTip({
                         placement: place,
@@ -40,7 +47,7 @@ $(document).ready(function () {
             default:
                 var tooltip = $(this).attr('title');
                 if (tooltip) {
-                    tooltip = tooltip.replace(/\n/g, '<br />');
+                    tooltip = safeTooltip(tooltip).replace(/\n/g, '<br />');
                     $(this).data('powertip', tooltip);
                     $(this).powerTip({
                         placement: place,
@@ -315,9 +322,9 @@ $(document).ready(function () {
 
       var updateSelect = function () {
           if ($(this).val()) {
-              $(preview).children('.selected-value').removeClass('hidden').html( $(this).val() );
+              $(preview).children('.selected-value').removeClass('hidden').text( $(this).val() );
           } else {
-              $(preview).children('.selected-value').addClass('hidden').html( $(this).val() );
+              $(preview).children('.selected-value').addClass('hidden').text( $(this).val() );
           }
       };
 
@@ -346,9 +353,9 @@ $(document).ready(function () {
           if (previewValue == 'radio') {
               var checked = $(radios).filter(':checked');
               if ($(checked).val())
-                  $(preview).children('.selected-value').removeClass('hidden').html($(checked).val());
+                  $(preview).children('.selected-value').removeClass('hidden').text($(checked).val());
               else
-                  $(preview).children('.selected-value').addClass('hidden').html('');
+                  $(preview).children('.selected-value').addClass('hidden').text('');
           }
           prevSecondClick = this;
       };
@@ -361,4 +368,58 @@ $(document).ready(function () {
       // Radios
       $(radios).on('click', updateRadio);
   });
+});
+
+
+// The filter forms (summary, progress, report): searchable select boxes
+$(document).ready(function () {
+    if (!$.fn.select2) {
+        return;
+    }
+    var select2Boxes = {
+        '.select2-period': 'Search period...',
+        '.select2-subject': 'Search subject...',
+        '.select2-reported-name': 'Search reported name...',
+        '.select2-conclusion': 'Search conclusion...',
+        '.select2-country': 'Search country...'
+    };
+    $.each(select2Boxes, function (selector, placeholder) {
+        $(selector).select2({
+            placeholder: placeholder,
+            allowClear: true,
+            width: '100%'
+        });
+    });
+});
+
+// Links that change something (ex: log out) are sent as a POST with the CSRF
+// token, only to this site.
+var isSameOrigin = function (url) {
+    var link = document.createElement('a');
+    link.href = url;
+    return link.origin === window.location.origin;
+};
+
+var postTo = function (url) {
+    if (!isSameOrigin(url)) {
+        return;
+    }
+    var form = $('<form method="post"></form>').attr('action', url);
+    $('<input type="hidden" name="csrf_token">')
+        .val($('meta[name="csrf-token"]').attr('content'))
+        .appendTo(form);
+    form.appendTo('body').trigger('submit');
+};
+
+// replaces the inline onclick handler (Content-Security-Policy)
+$(document).ready(function () {
+    $('body').on('click', '.post-link', function (evt) {
+        evt.preventDefault();
+        postTo($(this).attr('href'));
+    });
+
+    $('body').on('click', '.js-close-modal', function (evt) {
+        evt.preventDefault();
+        $('.modal-bg').addClass('hidden');
+    });
 });

@@ -1,8 +1,8 @@
-import os
+import re
 from decimal import Decimal
 
-from flask import abort, flash, current_app, request, redirect, url_for
-from flask_admin import Admin, AdminIndexView, BaseView, expose
+from flask import abort
+from flask_admin import Admin, AdminIndexView, expose
 from flask_admin.contrib.sqla import ModelView
 from art12.common import admin_perm
 from art12.models import (
@@ -18,8 +18,18 @@ from art12.models import (
     WikiTrailChange,
     db,
 )
-from art12.forms import FileUploadForm
-from werkzeug.utils import secure_filename
+
+# A text cell starting with one of these is run as a formula by spreadsheet
+# programs (the CSV/XLSX exports hold imported texts and user names).
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+NUMBER = re.compile(r"^[+-]?\d+([.,]\d+)?$")
+
+
+def escape_formula(value):
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        if not NUMBER.match(value):
+            return "'" + value
+    return value
 
 
 class CustomAdminIndexView(AdminIndexView):
@@ -37,6 +47,9 @@ class ProtectedModelView(ModelView):
 
     def inaccessible_callback(self, name, **kwargs):
         return abort(404)
+
+    def get_export_value(self, model, name):
+        return escape_formula(super().get_export_value(model, name))
 
 
 class DatasetModelView(ProtectedModelView):
@@ -172,7 +185,7 @@ class EtcBirdsEuModelView(ProtectedModelView):
             # Strip trailing zeros and decimal point if not needed
             return str(value.normalize())
 
-        return value
+        return escape_formula(value)
 
 
 class EtcDataBirdModelView(ProtectedModelView):
@@ -464,7 +477,8 @@ class WikiModelView(ProtectedModelView):
         "dataset_id",
     ]
     column_export_list = [
-        "id" "speciescode",
+        "id",
+        "speciescode",
         "dataset_id",
     ]
 
@@ -562,36 +576,6 @@ class WikiTrailChangeModelView(ProtectedModelView):
     ]
 
 
-class FileUploadView(BaseView):
-    @expose("/", methods=("GET", "POST"))
-    def index(self):
-        if not admin_perm.can():
-            return abort(404)
-
-        if request.method == "POST":
-            form = FileUploadForm(request.form)
-            if not form.validate():
-                flash("Form validation failed", "error")
-                return redirect(url_for(".index"))
-
-            if "file" in request.files:
-                f = request.files["file"]
-                if f.filename == "":
-                    flash("No file selected", "error")
-                    return redirect(url_for(".index"))
-
-                filename = secure_filename(f.filename)
-                upload_dir = current_app.config.get("UPLOAD_FOLDER", "uploads")
-                os.makedirs(upload_dir, exist_ok=True)
-                filepath = os.path.join(upload_dir, filename)
-                f.save(filepath)
-                flash(f"File uploaded to {filepath}", "success")
-                return redirect(url_for(".index"))
-
-        form = FileUploadForm()
-        return self.render("admin/upload.html", form=form)
-
-
 def admin_register(app):
     admin = Admin(
         app,
@@ -622,11 +606,6 @@ def admin_register(app):
             name="Wiki Trail Changes",
             endpoint="wikitrailchange_admin",
         )
-    )
-    # register non-model upload view
-
-    admin.add_view(
-        FileUploadView(name="Upload File", endpoint="file_upload", category="Utilities")
     )
 
 
