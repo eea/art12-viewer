@@ -1,3 +1,4 @@
+import click
 from flask.cli import AppGroup
 from .auth import auth
 
@@ -5,13 +6,14 @@ from .auth import auth
 user_manager = AppGroup("user")
 
 
-@user_manager.command
+@user_manager.command()
 def ls():
     for user in auth.models.RegisteredUser.query:
         print(f"{user.id} <{user.email}>")
 
 
-@user_manager.command
+@user_manager.command()
+@click.argument("user_id")
 def activate(user_id):
     from .common import set_user_active
 
@@ -20,7 +22,8 @@ def activate(user_id):
     print(f"user {user.id} has been activated")
 
 
-@user_manager.command
+@user_manager.command()
+@click.argument("user_id")
 def deactivate(user_id):
     from .common import set_user_active
 
@@ -29,14 +32,16 @@ def deactivate(user_id):
     print(f"user {user.id} has been deactivated")
 
 
-@user_manager.command
+@user_manager.command()
+@click.argument("user_id")
 def remove(user_id):
     user = auth.models.RegisteredUser.query.get(user_id)
     auth.models.db.session.delete(user)
     auth.models.db.session.commit()
 
 
-@user_manager.command
+@user_manager.command()
+@click.argument("user_id")
 def info(user_id):
     user = auth.models.RegisteredUser.query.get(user_id)
     print(user.id)
@@ -46,7 +51,8 @@ def info(user_id):
     print(f"roles: {[r.name for r in user.roles]}")
 
 
-@user_manager.command
+@user_manager.command()
+@click.argument("user_id")
 def reset_password(user_id):
     from getpass import getpass
 
@@ -71,7 +77,8 @@ def role_ls():
         print(f"{role.name}: {role.description}")
 
 
-@role_manager.command
+@role_manager.command()
+@click.argument("role")
 def members(role):
     role_ob = auth.models.Role.query.filter_by(name=role).first()
     if role_ob is None:

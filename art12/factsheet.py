@@ -4,6 +4,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
+import click
 import requests
 
 from flask import Blueprint, abort
@@ -350,21 +351,30 @@ def pdf_exists(pdf_url):
     return exists
 
 
-@factsheet_manager.command
+@factsheet_manager.command()
+@click.argument("subject")
+@click.argument("period")
 def species(subject, period):
-    fs = BirdFactsheet()
-    renderer = fs.get_pdf(subject=subject, period=period)
+    """The factsheet PDF of a species (needs wkhtmltopdf)."""
+    generate_factsheet(subject, period)
+
+
+def generate_factsheet(subject, period):
+    renderer = BirdFactsheet().get_pdf(subject=subject, period=period)
     renderer._generate()
     print(f"Generated for {subject}: {renderer.pdf_path}")
 
 
-@factsheet_manager.command
+@factsheet_manager.command()
+@click.argument("period")
+@click.option("--overwrite-existing", is_flag=True, help="Also the PDFs that exist")
 def genall(period, overwrite_existing=False):
+    """The factsheet PDFs of all the species of a period."""
     for obj in BirdFactsheet.get_all(period):
         if not overwrite_existing and get_pdf_path(obj.speciescode):
             continue
         try:
-            species(obj.speciescode, period)
+            generate_factsheet(obj.speciescode, period)
         except subprocess.CalledProcessError:
             print(f"Error occured for: {obj.speciescode}")
     print("Done")

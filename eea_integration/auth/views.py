@@ -46,7 +46,7 @@ def register_local():
     form = EeaLocalRegisterForm(flask.request.form)
 
     if form.validate_on_submit():
-        register_user(**form.to_dict(only_user=True))
+        register_user(form)
         return flask.render_template(MESSAGE_TEMPLATE, message="")
 
     return flask.render_template(
@@ -329,6 +329,8 @@ def admin_user_reset_password(user_id):
         return flask.render_template(MESSAGE_TEMPLATE, message=message)
 
     form = ResetPasswordForm()
+    # Flask-Security's password checks look at the user being changed
+    form.user = user
 
     if form.validate_on_submit():
         user.password = encrypt_password(form.password.data)

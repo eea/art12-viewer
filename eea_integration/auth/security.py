@@ -106,7 +106,7 @@ def no_ldap_user(form, _field):
         raise ValidationError("Please use the password recovery system for Eionet accounts")
 
 
-def user_registered_sighandler(app, user, confirm_token):
+def user_registered_sighandler(app, user, **extra):
     from .common import add_default_role
 
     add_default_role(user)
