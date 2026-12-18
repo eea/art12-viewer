@@ -38,7 +38,7 @@ docker run -d --name "$DB" --network "$NET" --network-alias db \
 # The reports go to a volume, writable by the app user, copied out at the end.
 docker volume create "$REPORTS" > /dev/null
 docker run --rm -v "$REPORTS:/reports" --user 0 --entrypoint python "$IMAGE" \
-  -c "import os; os.chown('/reports', 1000, 1000)"
+  -c "import os; os.chown('/reports', 10001, 10001)"
 
 run() {
   docker run --rm --network "$NET" --read-only --tmpfs /tmp \
