@@ -20,7 +20,7 @@ from eea_integration.auth import UserDatastore, Auth
 
 # the test database, from the environment (see test/run-tests.sh)
 TEST_DATABASE_URL = URL.create(
-    "postgresql",
+    "postgresql+psycopg2",
     username=getenv("DB_USER_TEST"),
     password=getenv("DB_PASSWORD_TEST") or None,
     host=getenv("DB_HOST_TEST"),

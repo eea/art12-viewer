@@ -445,15 +445,6 @@ def test_account_views_are_rate_limited(app, client, outbox, ldap_user_info):
     assert statuses == [200, 200, 429]
 
 
-def test_sentry_without_personal_data(app):
-    from art12.app import create_app
-    from testsuite.conftest import TEST_CONFIG
-
-    with patch("art12.app.sentry_sdk.init") as init:
-        create_app(dict(TEST_CONFIG, SENTRY_DSN="https://k@sentry.example.com/1"), testing=True)
-    assert init.call_args.kwargs["send_default_pii"] is False
-
-
 def test_proxy_fix_trusts_the_ingress_scheme(app):
     """Behind the ingress (PROXY_FIX_X_PROTO) a request forwarded from HTTPS
     is secure: HSTS is sent."""

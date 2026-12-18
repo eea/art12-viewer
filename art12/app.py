@@ -3,12 +3,10 @@ import sys
 from datetime import timedelta
 
 import flask
-import sentry_sdk
 from flask_mail import Mail
 from flask_migrate import Migrate
 from flask_security import Security
 from flask_wtf.csrf import CSRFProtect
-from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from art12 import headers
@@ -16,6 +14,7 @@ from art12.admin import admin_register
 from art12.assets import assets_env
 from art12.forms import LoginForm
 from art12.health import HealthCheckMiddleware
+from art12.sentry import init_sentry
 from art12.limiter import limiter, account_rate_limit
 from art12 import models
 from art12.definitions import TREND_CLASSES
@@ -61,13 +60,6 @@ DEFAULT_CONFIG = {
 
 # placeholders found in example settings files, never valid keys
 WEAK_SECRET_KEYS = {"", "secret", "secret is secret", "changeme", "change-me"}
-# form fields with passwords, missing from Sentry's default list
-SENTRY_EXTRA_DENYLIST = [
-    "new_password",
-    "new_password_confirm",
-    "password_confirm",
-    "csrf_token",
-]
 # Flask-Security views that send emails or create accounts
 ACCOUNT_ENDPOINTS = ("auth.register_local", "security.forgot_password")
 
@@ -123,17 +115,7 @@ def create_app(config={}, testing=False):
         limit_account_views(app)
     Mail().init_app(app)
 
-    if app.config.get("SENTRY_DSN"):
-        sentry_sdk.init(
-            dsn=app.config.get("SENTRY_DSN"),
-            # no cookies, IP addresses or user details; the form fields with
-            # passwords are scrubbed
-            send_default_pii=False,
-            event_scrubber=EventScrubber(
-                denylist=DEFAULT_DENYLIST + SENTRY_EXTRA_DENYLIST, recursive=True
-            ),
-            environment=app.config.get("SENTRY_ENVIRONMENT", "production"),
-        )
+    init_sentry(app)
 
     url_prefix = app.config.get("URL_PREFIX")
     if url_prefix:
