@@ -1,6 +1,50 @@
 Changelog
 =========
 
+3.0.0 (2026-12-17)
+------------------
+* Docker image on Docker Hardened Images (Python 3.15), multi-stage, runs as
+  uid/gid 10001 with read-only code (existing volumes: chown to 10001);
+  gunicorn gthread (no gevent, gunicorn_config.py and requirements-dep.txt
+  removed); Python entrypoint;
+  ``$SCRIPT_NAME/healthz`` and a Docker HEALTHCHECK; JS/CSS bundles built in
+  the image; ``COLLECT_STATIC=yes`` now refreshes ``STATIC_ROOT``
+* Jenkinsfile (tests, smoke test, Trivy, SonarQube, release on X.Y.Z tags),
+  test/run-tests.sh, test/smoke.sh, dependabot; GitHub workflow removed
+* Security headers (CSP with nonces, X-Frame-Options, nosniff,
+  Referrer-Policy, Permissions-Policy, Cache-Control no-store on pages,
+  optional HSTS), NUL characters in requests answer 400
+* Inactive users can no longer log in and are logged out; sessions end when
+  the password changes (migration 0028: ``active`` NOT NULL,
+  ``fs_uniquifier`` unique; all users are logged out once)
+* An EIONET login no longer opens a local account with the same username
+* Log out is a POST; secure cookies, 12h session lifetime,
+  ``PROXY_FIX_X_PROTO``, ``HSTS_SECONDS``, ``MAX_CONTENT_LENGTH_MB``,
+  ``ACCOUNT_RATE_LIMIT``; SECRET_KEY must be set outside DEBUG
+* Removed the admin file upload and the AUTH_DEBUG login
+* Wiki/audit trail HTML sanitized (nh3), tooltips escaped, no ``|safe`` on
+  form fields, no inline scripts/handlers, hidden form fields removed,
+  spreadsheet formulas escaped in admin exports, Sentry without personal data
+* Fix the factsheet pages (SQLAlchemy 2), the 2013-2018 audit trail
+  (sub-specific units, line breaks), the ``user`` CLI commands
+* SonarQube fixes: table headers with ``scope``, labels tied to their
+  fields, image alt texts, page titles/languages, no duplicate ids, no
+  deprecated HTML; JS and Python cleanups (summary view split up,
+  unused ``dumpdata`` and dead popout/assessment JS removed); the country
+  filter keeps its value when the period changes; the data sheet view is
+  read-only (a POST was a 500)
+* Fix the ``flask user``, ``flask role`` and ``flask factsheet`` commands
+  (none of them was registered), the factsheet PDF generation (it wrote
+  bytes to a text file), the local registration and the admin "reset
+  password" page (Flask-Security 5); tests now cover 90% of the code
+* Upgrade SQLAlchemy 2.1, sentry-sdk 3, Flask-Security 5.9.4, pandas 3.1.2,
+  libpass 1.9.6, black 26.12.0. ``DB_SCHEMA=postgresql`` now means
+  ``postgresql+psycopg2`` (SQLAlchemy 2.1 would use psycopg 3, which fails
+  on text parameters compared with integer columns). Sentry: no user
+  details, IP addresses, cookies or request bodies; passwords, tokens and
+  their URL parameters filtered (``art12/sentry.py``)
+  [dianaboiangiu]
+
 2.9.0 (2026-11-26)
 ------------------
 * Hash local passwords with argon2; existing passwords keep working and are
