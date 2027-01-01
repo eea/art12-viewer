@@ -2,7 +2,7 @@ alembic==1.20.1
 argon2-cffi==25.1.0
 cssmin==0.2.0
 eea.usersdb @ https://eggrepo.eea.europa.eu/d/eea.usersdb/f/eea.usersdb-2.6.zip#sha256=b5d82dca02301f69382358e546faae253c38bfc8877741ff54d6ec9d78f05ef4
-Flask-Admin==2.2.1
+Flask-Admin==2.2.2
 Flask-Assets==2.1.0
 Flask-Limiter==4.1.1
 Flask-Login==0.6.3
